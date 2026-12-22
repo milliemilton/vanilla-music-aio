@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="app_name">وانیلا موزیک</string>
+  <string name="app_name">Music</string>
   <string name="ok">بسیار خوب</string>
   <string name="cancel">کنسل</string>
   <!--Playback Activity (main screen)-->

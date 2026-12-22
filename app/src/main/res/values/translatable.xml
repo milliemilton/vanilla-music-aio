@@ -21,7 +21,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 -->
 <resources>
-	<string name="app_name">Vanilla Music AIO</string>
+	<string name="app_name">Music</string>
 	<string name="ok">OK</string>
 	<string name="cancel">Cancel</string>
 

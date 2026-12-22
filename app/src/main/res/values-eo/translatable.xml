@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="app_name">Vanila Muziko</string>
+  <string name="app_name">Music</string>
   <string name="ok">Bone</string>
   <string name="cancel">Nuligi</string>
   <!--Playback Activity (main screen)-->

@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="app_name">Vanilya Müzik</string>
+  <string name="app_name">Music</string>
   <string name="ok">Tamam</string>
   <string name="cancel">İptal</string>
   <!--Playback Activity (main screen)-->

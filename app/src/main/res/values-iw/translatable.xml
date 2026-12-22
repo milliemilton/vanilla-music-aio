@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="app_name">Vanilla</string>
+  <string name="app_name">Music</string>
   <!--Playback Activity (main screen)-->
   <string name="no_songs">לא נמצאו רצועות במכשירך</string>
   <string name="empty_queue">לא נבחרו רצועות. בחר מהספרייה או היכנס למצב ערבוב על ידי הקשה על הודעה זו.</string>

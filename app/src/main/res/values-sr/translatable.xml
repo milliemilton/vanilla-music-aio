@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="app_name">Ванила музика</string>
+  <string name="app_name">Music</string>
   <string name="ok">У реду</string>
   <string name="cancel">Одустани</string>
   <!--Playback Activity (main screen)-->

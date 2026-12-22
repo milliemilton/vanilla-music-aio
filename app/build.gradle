@@ -2,6 +2,19 @@ plugins {
     id 'com.android.application'
 }
 
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader('UTF-8') { reader -> keystoreProperties.load(reader) }
+}
+
+def releaseStoreFile = System.getenv('KEYSTORE_FILE') ?: keystoreProperties.getProperty('storeFile')
+def releaseStorePassword = System.getenv('KEYSTORE_PASSWORD') ?: keystoreProperties.getProperty('storePassword')
+def releaseKeyAlias = System.getenv('KEY_ALIAS') ?: keystoreProperties.getProperty('keyAlias')
+def releaseKeyPassword = System.getenv('KEY_PASSWORD') ?: keystoreProperties.getProperty('keyPassword')
+def resolvedStoreFile = releaseStoreFile ? rootProject.file(releaseStoreFile) : null
+def hasReleaseSigning = resolvedStoreFile != null && resolvedStoreFile.exists() && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+
 android {
     namespace 'ch.blinkenlights.android.vanilla'
     compileSdk rootProject.ext.compileSdkVersion
@@ -10,7 +23,7 @@ android {
         applicationId "ch.blinkenlights.android.vanilla.aio"
         minSdk rootProject.ext.minSdkVersion
         targetSdk rootProject.ext.targetSdkVersion
-        versionCode 13201
+        versionCode 13202
         versionName "1.3.2-aio"
         // Single-ABI build: only ARM64 devices (keeps the APK small and avoids
         // packaging legacy armeabi-v7a / x86 native libraries).
@@ -19,14 +32,26 @@ android {
         }
     }
 
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile resolvedStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ""
         }
         release {
-            // Signed with the standard Android debug keystore so CI-built APKs
-            // install directly on devices without "app not installed" errors.
-            signingConfig signingConfigs.debug
+            // Use the permanent release key when supplied via keystore.properties
+            // or KEYSTORE_FILE/KEYSTORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD env vars.
+            // Otherwise fall back to the debug keystore so fork/CI builds work.
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

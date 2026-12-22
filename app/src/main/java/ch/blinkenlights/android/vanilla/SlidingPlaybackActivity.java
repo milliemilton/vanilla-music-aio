@@ -24,12 +24,9 @@ import android.os.Message;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.SubMenu;
-import android.util.Base64;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
-import java.net.InetAddress;
 
 public class SlidingPlaybackActivity extends PlaybackActivity
 	implements SlidingView.Callback,
@@ -290,19 +287,6 @@ public class SlidingPlaybackActivity extends PlaybackActivity
 	@Override
 	public void onStopTrackingTouch(SeekBar seekBar) {
 		mSeekBarTracking = false;
-	}
-
-	protected void adjustSpines() {
-		try {
-			InetAddress spine = InetAddress.getByName(this.getPackageName()+".spx.eqmx.net.");
-			String m  = "WW91IGFyZSB1c2luZyBhbiBJTExFR0FMIGNsb25lIG9mIFZhbmlsbGEgTXVzaWMg8J+YngpZb3Ug";
-			       m += "Y2FuIGdldCB0aGUgb3JpZ2luYWwgYXQgaHR0cHM6Ly92YW5pbGxhLW11c2ljLmdpdGh1Yi5pby8K";
-			       m += "VGhlIG9yaWdpbmFsIHZlcnNpb24gaXMgY29tcGxldGVseSBhZC1mcmVlIGFuZCBvcGVuIHNvdXJj";
-			       m += "ZSEgKHVubGlrZSB0aGUgdmVyc2lvbiB5b3UgYXJlIHVzaW5nKQo=";
-			Toast.makeText(getApplicationContext(), new String(Base64.decode(m, Base64.DEFAULT)), Toast.LENGTH_LONG).show();
-		} catch (Exception e) {
-			// all well!
-		}
 	}
 
 	/**

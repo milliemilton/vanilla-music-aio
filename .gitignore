@@ -44,3 +44,9 @@ out
 # Visual Studio Code files 
 .project
 .classpath
+
+# Release signing material (never commit)
+*.jks
+*.keystore
+*.p12
+keystore.properties
