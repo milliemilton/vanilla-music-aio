@@ -31,7 +31,7 @@ public final class AioHttp {
 
 	private AioHttp() {}
 
-	public static final String USER_AGENT = "VanillaMusicAIO/1.3.2-aio (https://github.com/milliemilton/vanilla-music-aio)";
+	public static final String USER_AGENT = "VanillaMusicAIO/1.3.3-aio (https://github.com/milliemilton/vanilla-music-aio)";
 
 	public static String urlEncode(String s) {
 		try {

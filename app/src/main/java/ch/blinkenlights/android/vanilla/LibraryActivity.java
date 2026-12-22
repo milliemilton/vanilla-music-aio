@@ -872,7 +872,11 @@ public class LibraryActivity
 	public boolean onCreateOptionsMenu(Menu menu)
 	{
 		super.onCreateOptionsMenu(menu);
-		menu.add(0, MENU_PLAYBACK, 0, R.string.playback_view);
+		// Invisible + icon: BottomBarControls promotes this to a one-tap button
+		// in the Library bar (same mechanism as the search button).
+		menu.add(0, MENU_PLAYBACK, 0, R.string.now_playing)
+			.setIcon(R.drawable.ic_menu_now_playing)
+			.setVisible(false);
 		menu.add(0, MENU_SEARCH, 0, R.string.search).setIcon(R.drawable.ic_menu_search).setVisible(false);
 		menu.add(0, MENU_GO_HOME, 30, R.string.go_home);
 		menu.add(0, MENU_SORT, 30, R.string.sort_by).setIcon(R.drawable.ic_menu_sort_alphabetically);

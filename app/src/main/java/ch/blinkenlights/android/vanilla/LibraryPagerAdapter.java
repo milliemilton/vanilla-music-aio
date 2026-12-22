@@ -73,9 +73,10 @@ public class LibraryPagerAdapter
 	                                                MediaUtils.TYPE_ALBUM, MediaUtils.TYPE_SONG, MediaUtils.TYPE_PLAYLIST,
 	                                                MediaUtils.TYPE_GENRE, MediaUtils.TYPE_FILE };
 	/**
-	 * The default visibility of tabs
+	 * The default visibility of tabs. Indexes match the slots of
+	 * DEFAULT_TAB_ORDER (e.g. index 6 is MediaUtils.TYPE_GENRE).
 	 */
-	public static final boolean[] DEFAULT_TAB_VISIBILITY = { true, false, false, true, true, true, true, true };
+	public static final boolean[] DEFAULT_TAB_VISIBILITY = { true, false, false, true, true, true, false, true };
 
 	/**
 	 * The user-chosen tab order.

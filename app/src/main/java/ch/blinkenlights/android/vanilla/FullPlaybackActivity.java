@@ -134,6 +134,13 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		ThemeHelper.setTheme(this, R.style.Playback);
 		super.onCreate(icicle);
 
+		// Now Playing is the launcher entry point, so ask for the media
+		// permissions here on a fresh install instead of waiting for the
+		// user to open the library.
+		if (icicle == null && !PermissionRequestActivity.havePermissions(this)) {
+			PermissionRequestActivity.requestPermissions(this, getIntent());
+		}
+
 		setTitle(R.string.playback_view);
 
 		SharedPreferences settings = SharedPrefHelper.getSettings(this);
@@ -523,6 +530,31 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		}
 
 		return super.onKeyUp(keyCode, event);
+	}
+
+	/**
+	 * Open the library activity and finish this screen so Library always ends
+	 * up as the root of the back stack (no Now Playing &lt;-&gt; Library loop).
+	 */
+	@Override
+	public void openLibrary(Song song, int type) {
+		super.openLibrary(song, type);
+		finish();
+	}
+
+	@Override
+	public void onBackPressed() {
+		if (mAioLyricsVisible) {
+			hideLyricsPanel();
+			return;
+		}
+		if (mSlidingView != null && mSlidingView.isShrinkable()) {
+			mSlidingView.hideSlide();
+			return;
+		}
+		// Now Playing is the launcher entry point, so Back goes to the library
+		// instead of leaving the app.
+		openLibrary(null, -1);
 	}
 
 	/**

@@ -54,7 +54,7 @@ metadata), `POST_NOTIFICATIONS`, foreground playback.
 Every push builds a minified, resource-shrunk **release APK signed with the standard
 Android debug keystore** (installs directly on devices — no "app not installed" errors).
 Download it from the GitHub Actions run's **Artifacts**:
-`vanilla-music-aio-arm64-v8a-release` → `VanillaMusicAIO-1.3.2-aio-arm64-v8a.apk`.
+`vanilla-music-aio-arm64-v8a-release` → `VanillaMusicAIO-1.3.3-aio-arm64-v8a.apk`.
 
 ## Building
 

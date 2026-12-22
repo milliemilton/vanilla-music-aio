@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Transparent 4x1 music widget: fully transparent background, white text with a
+subtle drop shadow and white prev/play-pause/next controls so it sits cleanly
+on any launcher wallpaper.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:background="@android:color/transparent"
+	android:orientation="horizontal"
+	android:padding="2dp">
+
+	<ImageView
+		android:id="@+id/cover"
+		android:layout_width="wrap_content"
+		android:layout_height="match_parent"
+		android:layout_marginRight="8dp"
+		android:adjustViewBounds="true"
+		android:contentDescription="@string/cover_art"
+		android:scaleType="fitCenter"
+		android:src="@drawable/fallback_cover_large" />
+
+	<LinearLayout
+		android:id="@+id/text_layout"
+		android:layout_width="0dp"
+		android:layout_height="match_parent"
+		android:layout_weight="1"
+		android:gravity="center_vertical"
+		android:orientation="vertical"
+		android:paddingRight="6dp">
+
+		<TextView
+			android:id="@+id/title"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:ellipsize="end"
+			android:shadowColor="#B3000000"
+			android:shadowDx="0"
+			android:shadowDy="1"
+			android:shadowRadius="3"
+			android:singleLine="true"
+			android:textColor="#FFFFFFFF"
+			android:textSize="15sp"
+			android:textStyle="bold" />
+
+		<TextView
+			android:id="@+id/artist"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:ellipsize="end"
+			android:shadowColor="#B3000000"
+			android:shadowDx="0"
+			android:shadowDy="1"
+			android:shadowRadius="3"
+			android:singleLine="true"
+			android:text="@string/app_name"
+			android:textColor="#E6FFFFFF"
+			android:textSize="12sp" />
+	</LinearLayout>
+
+	<ImageButton
+		android:id="@+id/previous"
+		android:layout_width="36dp"
+		android:layout_height="match_parent"
+		android:background="@android:color/transparent"
+		android:contentDescription="@string/previous_song"
+		android:padding="4dp"
+		android:scaleType="fitCenter"
+		android:src="@drawable/previous" />
+
+	<ImageButton
+		android:id="@+id/play_pause"
+		android:layout_width="40dp"
+		android:layout_height="match_parent"
+		android:background="@android:color/transparent"
+		android:contentDescription="@string/play_pause"
+		android:padding="4dp"
+		android:scaleType="fitCenter"
+		android:src="@drawable/play" />
+
+	<ImageButton
+		android:id="@+id/next"
+		android:layout_width="36dp"
+		android:layout_height="match_parent"
+		android:background="@android:color/transparent"
+		android:contentDescription="@string/next_song"
+		android:padding="4dp"
+		android:scaleType="fitCenter"
+		android:src="@drawable/next" />
+</LinearLayout>

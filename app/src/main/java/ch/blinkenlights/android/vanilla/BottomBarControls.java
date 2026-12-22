@@ -167,6 +167,7 @@ public class BottomBarControls extends LinearLayout
 			MenuItem menuItem = menu.getItem(i);
 			if (menuItem.isVisible() == false && menuItem.getIcon() != null) {
 				ImageButton button = getImageButton(menuItem.getIcon());
+				button.setContentDescription(menuItem.getTitle());
 				button.setTag(menuItem);
 				button.setOnClickListener(this);
 				mControlsContent.addView(button, -1);

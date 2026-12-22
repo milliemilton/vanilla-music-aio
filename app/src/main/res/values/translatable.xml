@@ -80,6 +80,7 @@ THE SOFTWARE.
 	<string name="expand_or_play_all">Expand or play all</string>
 	<string name="delete">Delete</string>
 	<string name="playback_view">Now playing</string>
+	<string name="now_playing">Now Playing</string>
 	<string name="sort_by">Sort by</string>
 	<string name="search">Search</string>
 	<string name="done">Done</string>
