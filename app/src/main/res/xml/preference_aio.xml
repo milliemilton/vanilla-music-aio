@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+	android:persistent="true">
+
+	<PreferenceCategory android:title="@string/aio_cat_lyrics">
+		<ListPreference
+			android:key="aio_lyrics_text_size"
+			android:title="@string/aio_lyrics_size_title"
+			android:entries="@array/aio_lyrics_size_entries"
+			android:entryValues="@array/aio_lyrics_size_values"
+			android:defaultValue="17" />
+
+		<CheckBoxPreference
+			android:key="aio_lyrics_autoscroll"
+			android:title="@string/aio_lyrics_autoscroll_title"
+			android:summary="@string/aio_lyrics_autoscroll_summary"
+			android:defaultValue="true" />
+
+		<CheckBoxPreference
+			android:key="aio_lyrics_tap_cover"
+			android:title="@string/aio_lyrics_tap_cover_title"
+			android:summary="@string/aio_lyrics_tap_cover_summary"
+			android:defaultValue="true" />
+	</PreferenceCategory>
+
+	<PreferenceCategory android:title="@string/aio_cat_tools">
+		<CheckBoxPreference
+			android:key="aio_headphone_autoplay"
+			android:title="@string/aio_headphone_title"
+			android:summary="@string/aio_headphone_summary"
+			android:defaultValue="false" />
+	</PreferenceCategory>
+
+	<PreferenceCategory android:title="@string/aio_cat_about">
+		<Preference
+			android:summary="@string/aio_about_summary"
+			android:selectable="false" />
+	</PreferenceCategory>
+</PreferenceScreen>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical"
+	android:padding="3dp">
+
+	<FrameLayout
+		android:id="@+id/aio_cover_frame"
+		android:layout_width="match_parent"
+		android:layout_height="150dp">
+
+		<ImageView
+			android:id="@+id/aio_cover_thumb"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:background="#14ffffff"
+			android:contentDescription="@string/aio_cover_title"
+			android:scaleType="centerCrop" />
+
+		<View
+			android:id="@+id/aio_cover_border"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent" />
+
+		<ImageView
+			android:id="@+id/aio_cover_check"
+			android:layout_width="22dp"
+			android:layout_height="22dp"
+			android:layout_gravity="top|end"
+			android:layout_margin="6dp"
+			android:background="@drawable/aio_bg_check"
+			android:contentDescription="@string/aio_cover_apply"
+			android:padding="3dp"
+			android:src="@drawable/aio_ic_check"
+			android:visibility="gone" />
+	</FrameLayout>
+
+	<TextView
+		android:id="@+id/aio_cover_caption"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="3dp"
+		android:ellipsize="end"
+		android:gravity="center"
+		android:maxLines="1"
+		android:textSize="11sp"
+		android:textColor="?android:attr/textColorSecondary" />
+</LinearLayout>

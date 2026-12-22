@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:background="?android:attr/colorBackground"
+	android:orientation="vertical">
+
+	<ScrollView
+		android:layout_width="match_parent"
+		android:layout_height="0dp"
+		android:layout_weight="1"
+		android:fillViewport="true">
+
+		<LinearLayout
+			android:id="@+id/aio_tag_fields"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical"
+			android:paddingLeft="16dp"
+			android:paddingRight="16dp"
+			android:paddingTop="8dp"
+			android:paddingBottom="12dp">
+
+			<TextView
+				android:id="@+id/aio_tag_format"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:paddingBottom="4dp"
+				android:textSize="12sp"
+				android:textColor="?android:attr/textColorSecondary" />
+
+			<EditText
+				android:id="@+id/aio_tag_title"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:hint="@string/aio_hint_title"
+				android:inputType="text"
+				android:maxLines="2" />
+
+			<EditText
+				android:id="@+id/aio_tag_artist"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:hint="@string/aio_hint_artist"
+				android:inputType="text"
+				android:maxLines="2" />
+
+			<EditText
+				android:id="@+id/aio_tag_album"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:hint="@string/aio_hint_album"
+				android:inputType="text"
+				android:maxLines="2" />
+
+			<EditText
+				android:id="@+id/aio_tag_album_artist"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:hint="@string/aio_hint_album_artist"
+				android:inputType="text"
+				android:maxLines="2" />
+
+			<LinearLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="horizontal">
+
+				<EditText
+					android:id="@+id/aio_tag_genre"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="3"
+					android:hint="@string/aio_hint_genre"
+					android:inputType="text" />
+
+				<EditText
+					android:id="@+id/aio_tag_year"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="2"
+					android:hint="@string/aio_hint_year"
+					android:inputType="text" />
+			</LinearLayout>
+
+			<LinearLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="horizontal">
+
+				<EditText
+					android:id="@+id/aio_tag_track"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:hint="@string/aio_hint_track"
+					android:inputType="text" />
+
+				<EditText
+					android:id="@+id/aio_tag_disc"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:hint="@string/aio_hint_disc"
+					android:inputType="text" />
+
+				<EditText
+					android:id="@+id/aio_tag_composer"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="2"
+					android:hint="@string/aio_hint_composer"
+					android:inputType="text" />
+			</LinearLayout>
+
+			<EditText
+				android:id="@+id/aio_tag_comment"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:hint="@string/aio_hint_comment"
+				android:inputType="textMultiLine"
+				android:minLines="2" />
+
+			<EditText
+				android:id="@+id/aio_tag_lyrics"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:hint="@string/aio_hint_lyrics"
+				android:inputType="textMultiLine"
+				android:minLines="5" />
+
+			<Button
+				android:id="@+id/aio_tag_change_cover"
+				style="?android:attr/buttonBarButtonStyle"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="8dp"
+				android:text="@string/aio_tag_cover_button" />
+		</LinearLayout>
+	</ScrollView>
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="end"
+		android:orientation="horizontal"
+		android:paddingLeft="8dp"
+		android:paddingRight="8dp"
+		android:paddingTop="2dp"
+		android:paddingBottom="6dp">
+
+		<Button
+			android:id="@+id/aio_tag_cancel"
+			style="?android:attr/buttonBarButtonStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/aio_cancel" />
+
+		<Button
+			android:id="@+id/aio_tag_save"
+			style="?android:attr/buttonBarButtonStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/aio_tag_save" />
+	</LinearLayout>
+</LinearLayout>

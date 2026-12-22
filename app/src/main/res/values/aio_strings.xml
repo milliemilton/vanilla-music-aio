@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- Menu / tools -->
+	<string name="aio_tag_editor">Tag editor</string>
+	<string name="aio_fetch_lyrics">Fetch lyrics</string>
+	<string name="aio_fetch_cover">Fetch cover</string>
+	<string name="aio_fetch_metadata">Fetch metadata</string>
+
+	<!-- Preferences -->
+	<string name="aio_preferences_title">Add-ons</string>
+	<string name="aio_cat_lyrics">Lyrics</string>
+	<string name="aio_cat_tools">Tools</string>
+	<string name="aio_cat_about">About add-ons</string>
+	<string name="aio_lyrics_size_title">Lyrics text size</string>
+	<string name="aio_lyrics_autoscroll_title">Auto-scroll synced lyrics</string>
+	<string name="aio_lyrics_autoscroll_summary">Keep the current line centered while the song plays</string>
+	<string name="aio_lyrics_tap_cover_title">Tap album art for lyrics</string>
+	<string name="aio_lyrics_tap_cover_summary">Swap the cover for synced scrolling lyrics on the Now Playing screen</string>
+	<string name="aio_headphone_title">Auto-play on headphone connect</string>
+	<string name="aio_headphone_summary">Start playback when wired headphones are plugged in. Off by default; Android 12+ may block background starts.</string>
+	<string name="aio_about_summary">Tag editor, lyrics (LRCLIB), cover art (Cover Art Archive), metadata (AcoustID / MusicBrainz) and headphone detector merged from the Vanilla Music plugins (GPLv3). Built for arm64-v8a only.</string>
+	<string name="aio_theme_system">Follow system (light/dark)</string>
+	<string-array name="aio_lyrics_size_entries">
+		<item>Small</item>
+		<item>Medium (default)</item>
+		<item>Large</item>
+		<item>Extra large</item>
+	</string-array>
+	<string-array name="aio_lyrics_size_values">
+		<item>14</item>
+		<item>17</item>
+		<item>20</item>
+		<item>24</item>
+	</string-array>
+
+	<!-- Shared -->
+	<string name="aio_pick_folder">Choose the folder containing %1$s</string>
+	<string name="aio_no_file_picker">No file picker available</string>
+	<string name="aio_write_failed">Could not write file</string>
+	<string name="aio_write_denied">Write permission denied</string>
+	<string name="aio_folder_mismatch">Selected folder does not contain %1$s</string>
+	<string name="aio_folder_denied">Folder access denied</string>
+	<string name="aio_saved">Saved</string>
+	<string name="aio_save_failed">Save failed: %1$s</string>
+	<string name="aio_working">Working…</string>
+	<string name="aio_no_song">No track selected</string>
+	<string name="aio_file_missing">File not found</string>
+	<string name="aio_retry">Retry</string>
+	<string name="aio_close">Close</string>
+	<string name="aio_cancel">Cancel</string>
+
+	<!-- Tag editor -->
+	<string name="aio_tag_title">Edit tags</string>
+	<string name="aio_hint_title">Title</string>
+	<string name="aio_hint_artist">Artist</string>
+	<string name="aio_hint_album">Album</string>
+	<string name="aio_hint_album_artist">Album artist</string>
+	<string name="aio_hint_genre">Genre</string>
+	<string name="aio_hint_year">Year</string>
+	<string name="aio_hint_track">Track</string>
+	<string name="aio_hint_disc">Disc</string>
+	<string name="aio_hint_composer">Composer</string>
+	<string name="aio_hint_comment">Comment</string>
+	<string name="aio_hint_lyrics">Lyrics</string>
+	<string name="aio_tag_cover_button">Change cover art…</string>
+	<string name="aio_tag_save">Save</string>
+	<string name="aio_tag_loading">Loading tags…</string>
+	<string name="aio_tag_format">Format: %1$s</string>
+	<string name="aio_tag_upgrade_title">Upgrade old ID3v2.2 tag?</string>
+	<string name="aio_tag_upgrade_message">This file uses the outdated ID3v2.2 tag format. Upgrade it to ID3v2.4 while saving? That makes more fields editable and works better with modern players.</string>
+	<string name="aio_tag_upgrade_ok">Upgrade</string>
+	<string name="aio_tag_upgrade_no">Keep as is</string>
+	<string name="aio_tag_saved">Tags saved</string>
+
+	<!-- Lyrics -->
+	<string name="aio_lyrics_title">Lyrics</string>
+	<string name="aio_lyrics_search_hint">Search title / artist</string>
+	<string name="aio_lyrics_search_button">Search</string>
+	<string name="aio_lyrics_searching">Searching LRCLIB…</string>
+	<string name="aio_lyrics_results_count">%1$d results</string>
+	<string name="aio_lyrics_no_results">No lyrics found. Try a different query.</string>
+	<string name="aio_lyrics_error">Search failed: %1$s</string>
+	<string name="aio_lyrics_pill_synced">Synced</string>
+	<string name="aio_lyrics_pill_plain">Plain</string>
+	<string name="aio_lyrics_source_local">Saved lyrics · %1$s</string>
+	<string name="aio_lyrics_source_online">%1$s — %2$s · LRCLIB (%3$s)</string>
+	<string name="aio_lyrics_plain">Plain</string>
+	<string name="aio_lyrics_synced">Synced</string>
+	<string name="aio_lyrics_save_tag">Save to tag</string>
+	<string name="aio_lyrics_save_lrc">Save .lrc</string>
+	<string name="aio_lyrics_save_both">Save both</string>
+	<string name="aio_lyrics_plain_only_note">No synced (timed) lyrics for this result — plain text will be saved.</string>
+	<string name="aio_lyrics_saved_tag">Lyrics saved to tag</string>
+	<string name="aio_lyrics_saved_lrc">Lyrics saved as %1$s</string>
+	<string name="aio_lyrics_saved_both">Lyrics saved to tag and .lrc file</string>
+	<string name="aio_lyrics_not_playing">This song is not playing</string>
+	<string name="aio_lyrics_menu_search">Search online</string>
+
+	<!-- Now playing lyrics panel -->
+	<string name="aio_np_no_lyrics">No lyrics saved for this song</string>
+	<string name="aio_np_fetch">Fetch lyrics</string>
+	<string name="aio_np_loading">Loading lyrics…</string>
+	<string name="aio_np_back_desc">Back to album art</string>
+	<string name="aio_np_search">Search</string>
+
+	<!-- Cover picker -->
+	<string name="aio_cover_title">Cover art</string>
+	<string name="aio_cover_header">%1$s — %2$s</string>
+	<string name="aio_cover_searching">Searching MusicBrainz / Cover Art Archive…</string>
+	<string name="aio_cover_none">No cover art found. Edit the tags and try again.</string>
+	<string name="aio_cover_error">Search failed: %1$s</string>
+	<string name="aio_cover_source_caa">Cover Art Archive</string>
+	<string name="aio_cover_source_embedded">Embedded</string>
+	<string name="aio_cover_caption">%1$d×%2$d · %3$s</string>
+	<string name="aio_cover_apply">Apply</string>
+	<string name="aio_cover_save_folder">Save folder.jpg</string>
+	<string name="aio_cover_applied">Cover embedded in track</string>
+	<string name="aio_cover_folder_saved">Saved as folder.jpg</string>
+	<string name="aio_cover_preview_details">%1$s\n%2$s\n%3$s</string>
+	<string name="aio_cover_pick_first">Select a cover first</string>
+	<string name="aio_cover_apply_failed">Apply failed: %1$s</string>
+	<string name="aio_cover_select">Select</string>
+
+	<!-- Metadata fetch -->
+	<string name="aio_meta_title">Fetch metadata</string>
+	<string name="aio_meta_analyzing">Analyzing audio fingerprint (AcoustID)…</string>
+	<string name="aio_meta_searching">Searching MusicBrainz…</string>
+	<string name="aio_meta_select">Select a match for “%1$s”</string>
+	<string name="aio_meta_results_count">%1$d matches</string>
+	<string name="aio_meta_no_results">No metadata matches found.</string>
+	<string name="aio_meta_error">Lookup failed: %1$s</string>
+	<string name="aio_meta_source_acoustid">AcoustID</string>
+	<string name="aio_meta_source_musicbrainz">MusicBrainz</string>
+	<string name="aio_meta_save_tags">Save tags</string>
+	<string name="aio_meta_save_tags_cover">Save tags + cover</string>
+	<string name="aio_meta_saved">Metadata saved</string>
+	<string name="aio_meta_saved_cover">Metadata and cover saved</string>
+	<string name="aio_meta_loading_details">Loading details…</string>
+	<string name="aio_meta_no_cover">No cover available</string>
+
+	<!-- Headphone detector -->
+	<string name="aio_headphone_toast">Starting Vanilla Music…</string>
+	<string name="aio_headphone_blocked">Android blocked auto-start; open Vanilla Music to play</string>
+</resources>

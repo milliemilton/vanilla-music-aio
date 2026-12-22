@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:background="?android:attr/colorBackground"
+	android:orientation="vertical">
+
+	<FrameLayout
+		android:layout_width="match_parent"
+		android:layout_height="0dp"
+		android:layout_weight="1">
+
+		<LinearLayout
+			android:id="@+id/aio_meta_loading"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:gravity="center"
+			android:orientation="vertical"
+			android:padding="24dp">
+
+			<ProgressBar
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content" />
+
+			<TextView
+				android:id="@+id/aio_meta_loading_text"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="12dp"
+				android:gravity="center"
+				android:text="@string/aio_meta_analyzing"
+				android:textColor="?android:attr/textColorSecondary"
+				android:textSize="13sp" />
+		</LinearLayout>
+
+		<LinearLayout
+			android:id="@+id/aio_meta_list_panel"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:orientation="vertical"
+			android:visibility="gone">
+
+			<TextView
+				android:id="@+id/aio_meta_header"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:paddingLeft="14dp"
+				android:paddingRight="14dp"
+				android:paddingTop="10dp"
+				android:paddingBottom="4dp"
+				android:textSize="14sp"
+				android:textColor="?android:attr/textColorPrimary" />
+
+			<ListView
+				android:id="@+id/aio_meta_results"
+				android:layout_width="match_parent"
+				android:layout_height="0dp"
+				android:layout_weight="1"
+				android:divider="@android:color/transparent"
+				android:dividerHeight="0dp"
+				android:listSelector="?android:attr/selectableItemBackground" />
+
+			<TextView
+				android:id="@+id/aio_meta_footer"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:gravity="center"
+				android:paddingTop="6dp"
+				android:paddingBottom="8dp"
+				android:textSize="12sp"
+				android:textColor="?android:attr/textColorSecondary" />
+		</LinearLayout>
+
+		<ScrollView
+			android:id="@+id/aio_meta_detail_panel"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:fillViewport="true"
+			android:visibility="gone">
+
+			<LinearLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical"
+				android:paddingLeft="16dp"
+				android:paddingRight="16dp"
+				android:paddingTop="10dp"
+				android:paddingBottom="16dp">
+
+				<ImageView
+					android:id="@+id/aio_meta_cover"
+					android:layout_width="140dp"
+					android:layout_height="140dp"
+					android:layout_gravity="center_horizontal"
+					android:layout_marginBottom="8dp"
+					android:background="#14ffffff"
+					android:contentDescription="@string/aio_cover_title"
+					android:scaleType="centerCrop"
+					android:visibility="gone" />
+
+				<TextView
+					android:id="@+id/aio_meta_detail_status"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:gravity="center"
+					android:paddingBottom="4dp"
+					android:textSize="12sp"
+					android:textColor="?android:attr/textColorSecondary"
+					android:visibility="gone" />
+
+				<EditText
+					android:id="@+id/aio_meta_title"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:hint="@string/aio_hint_title"
+					android:inputType="text" />
+
+				<EditText
+					android:id="@+id/aio_meta_artist"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:hint="@string/aio_hint_artist"
+					android:inputType="text" />
+
+				<EditText
+					android:id="@+id/aio_meta_album"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:hint="@string/aio_hint_album"
+					android:inputType="text" />
+
+				<EditText
+					android:id="@+id/aio_meta_album_artist"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:hint="@string/aio_hint_album_artist"
+					android:inputType="text" />
+
+				<LinearLayout
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:orientation="horizontal">
+
+					<EditText
+						android:id="@+id/aio_meta_year"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_weight="1"
+						android:hint="@string/aio_hint_year"
+						android:inputType="text" />
+
+					<EditText
+						android:id="@+id/aio_meta_genre"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_weight="2"
+						android:hint="@string/aio_hint_genre"
+						android:inputType="text" />
+				</LinearLayout>
+
+				<EditText
+					android:id="@+id/aio_meta_track"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:hint="@string/aio_hint_track"
+					android:inputType="text" />
+			</LinearLayout>
+		</ScrollView>
+	</FrameLayout>
+
+	<LinearLayout
+		android:id="@+id/aio_meta_actions"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="end"
+		android:orientation="horizontal"
+		android:paddingLeft="8dp"
+		android:paddingRight="8dp"
+		android:paddingTop="2dp"
+		android:paddingBottom="6dp"
+		android:visibility="gone">
+
+		<Button
+			android:id="@+id/aio_meta_save_tags"
+			style="?android:attr/buttonBarButtonStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/aio_meta_save_tags" />
+
+		<Button
+			android:id="@+id/aio_meta_save_tags_cover"
+			style="?android:attr/buttonBarButtonStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/aio_meta_save_tags_cover" />
+	</LinearLayout>
+</LinearLayout>
