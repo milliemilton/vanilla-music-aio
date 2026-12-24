@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<style name="AioNoActionBar">
+		<item name="android:windowActionBar">false</item>
+		<item name="android:windowNoTitle">true</item>
+	</style>
+
+	<style name="AioSheetWindow">
+		<item name="android:windowIsTranslucent">true</item>
+		<item name="android:windowBackground">@android:color/transparent</item>
+		<item name="android:backgroundDimEnabled">false</item>
+		<item name="android:windowNoTitle">true</item>
+		<item name="android:windowActionBar">false</item>
+		<item name="android:colorBackgroundCacheHint">@null</item>
+		<item name="android:windowAnimationStyle">@style/AioSheetAnimation</item>
+	</style>
+
+	<style name="AioSheetAnimation" parent="android:style/Animation.Activity">
+		<item name="android:activityOpenEnterAnimation">@anim/aio_sheet_in</item>
+		<item name="android:activityOpenExitAnimation">@anim/aio_hold</item>
+		<item name="android:activityCloseEnterAnimation">@anim/aio_hold</item>
+		<item name="android:activityCloseExitAnimation">@anim/aio_sheet_out</item>
+	</style>
+</resources>

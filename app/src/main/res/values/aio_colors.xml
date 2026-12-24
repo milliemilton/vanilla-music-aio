@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<color name="aio_accent">#FF26A69A</color>
+	<color name="aio_cover_placeholder">#FF222222</color>
+</resources>

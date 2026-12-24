@@ -313,18 +313,22 @@ public abstract class PlaybackActivity extends Activity
 	 */
 	protected void bindControlButtons() {
 		View previousButton = findViewById(R.id.previous);
-		previousButton.setOnClickListener(this);
+		if (previousButton != null) previousButton.setOnClickListener(this);
 		mPlayPauseButton = (ImageButton)findViewById(R.id.play_pause);
-		mPlayPauseButton.setOnClickListener(this);
+		if (mPlayPauseButton != null) mPlayPauseButton.setOnClickListener(this);
 		View nextButton = findViewById(R.id.next);
-		nextButton.setOnClickListener(this);
+		if (nextButton != null) nextButton.setOnClickListener(this);
 
 		mShuffleButton = (ImageButton)findViewById(R.id.shuffle);
-		mShuffleButton.setOnClickListener(this);
-		registerForContextMenu(mShuffleButton);
+		if (mShuffleButton != null) {
+			mShuffleButton.setOnClickListener(this);
+			registerForContextMenu(mShuffleButton);
+		}
 		mEndButton = (ImageButton)findViewById(R.id.end_action);
-		mEndButton.setOnClickListener(this);
-		registerForContextMenu(mEndButton);
+		if (mEndButton != null) {
+			mEndButton.setOnClickListener(this);
+			registerForContextMenu(mEndButton);
+		}
 	}
 
 	/**

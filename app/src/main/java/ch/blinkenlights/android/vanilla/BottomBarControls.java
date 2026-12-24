@@ -223,6 +223,31 @@ public class BottomBarControls extends LinearLayout
 	}
 
 	/**
+	 * Applies the active theme-mode palette to the bottom bar (used by the
+	 * bottom-sheet library drawer).
+	 */
+	public void applyPalette(int primaryText, int secondaryText, int background) {
+		setBackgroundColor(background);
+		if (mTitle != null) {
+			mTitle.setTextColor(primaryText);
+		}
+		if (mArtist != null) {
+			mArtist.setTextColor(secondaryText);
+		}
+		if (mSearchView != null) {
+			styleSearchView(mSearchView, primaryText);
+		}
+		if (mControlsContent != null) {
+			for (int i = 0; i < mControlsContent.getChildCount(); i++) {
+				View child = mControlsContent.getChildAt(i);
+				if (child instanceof ImageButton) {
+					((ImageButton) child).setColorFilter(primaryText);
+				}
+			}
+		}
+	}
+
+	/**
 	 * Updates the cover image of this view
 	 *
 	 * @param cover the bitmap to display. Will use a placeholder image if cover is null

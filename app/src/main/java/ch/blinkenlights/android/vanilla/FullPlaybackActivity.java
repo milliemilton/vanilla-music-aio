@@ -23,7 +23,6 @@
 
 package ch.blinkenlights.android.vanilla;
 
-import ch.blinkenlights.android.medialibrary.MediaMetadataExtractor;
 import ch.blinkenlights.android.vanilla.aio.AioPrefs;
 import ch.blinkenlights.android.vanilla.aio.AioTools;
 import ch.blinkenlights.android.vanilla.aio.LocalLyrics;
@@ -32,34 +31,46 @@ import ch.blinkenlights.android.vanilla.aio.SyncedLyricsController;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.media.audiofx.AudioEffect;
 import android.os.Bundle;
 import android.os.Message;
-import android.util.Log;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.Menu;
 import android.view.MenuItem;
-import android.view.SubMenu;
 import android.view.View;
 import android.view.ViewGroup;
-import android.graphics.Bitmap;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TableLayout;
-import android.widget.TableRow;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 /**
- * The primary playback screen with playback controls and large cover display.
+ * The primary single-page Now Playing screen.
+ *
+ * Layout (top to bottom): minimal top bar, large rounded square album art,
+ * title + subtitle, teal seek bar, five playback buttons, live synced lyrics
+ * preview, subtle "Up next" row, five-icon bottom navigation bar, plus the
+ * full-screen synced lyrics view and the playback queue bottom sheet.
  */
 public class FullPlaybackActivity extends SlidingPlaybackActivity
 	implements View.OnLongClickListener
@@ -70,53 +81,61 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 
 	private TextView mOverlayText;
 
-	private TableLayout mInfoTable;
-	private TextView mQueuePosView;
-
 	private TextView mTitle;
-	private TextView mAlbum;
-	private TextView mArtist;
-
-	/**
-	 * True if the controls are visible (play, next, seek bar, etc).
-	 */
-	private boolean mControlsVisible;
-	/**
-	 * True if the extra info is visible.
-	 */
-	private boolean mExtraInfoVisible;
-
-	/**
-	 * The current display mode, which determines layout and cover render style.
-	 */
-	private int mDisplayMode;
-
-	private Action mCoverPressAction;
-	private Action mCoverLongPressAction;
+	private TextView mSubtitle;
 
 	/**
 	 * The currently playing song.
 	 */
 	private Song mCurrentSong;
 
-	private String mGenre;
-	private TextView mGenreView;
-	private String mTrack;
-	private TextView mTrackView;
-	private String mYear;
-	private TextView mYearView;
-	private String mComposer;
-	private TextView mComposerView;
-	private String mPath;
-	private TextView mPathView;
-	private String mFormat;
-	private TextView mFormatView;
-	private String mReplayGain;
-	private TextView mReplayGainView;
-	private MenuItem mFavorites;
+	private Action mCoverPressAction;
+	private Action mCoverLongPressAction;
+
+	// --- root / chrome ---
+	private View mRoot;
+	private View mStatusSpacer;
+	private TextView mTopTitle;
+	private ImageButton mOverflowButton;
+	private View mBottomNavContainer;
+	private LinearLayout mBottomNav;
+	private View mBottomNavDivider;
+	private ImageButton mFavoriteButton;
+	private boolean mFavoriteOn;
+
+	// bottom navigation items
+	private static final int[] NAV_IDS = {
+		R.id.nav_home, R.id.nav_songs, R.id.nav_albums, R.id.nav_artists, R.id.nav_playlists
+	};
+	private static final int[] NAV_ICON_IDS = {
+		R.id.nav_home_icon, R.id.nav_songs_icon, R.id.nav_albums_icon, R.id.nav_artists_icon, R.id.nav_playlists_icon
+	};
+	private static final int[] NAV_LABEL_IDS = {
+		R.id.nav_home_label, R.id.nav_songs_label, R.id.nav_albums_label, R.id.nav_artists_label, R.id.nav_playlists_label
+	};
+
+	// --- lyrics preview card ---
+	private View mLyricsPreview;
+	private TextView mLpPrev, mLpCurrent, mLpNext;
+	private LrcParser.Document mPreviewDoc;
+	private String mPreviewPath;
+	private int mPreviewIndex = -2;
+
+	// --- up next ---
+	private TextView mUpNextText;
+
+	// --- queue bottom sheet ---
+	private View mQueueOverlay;
+	private View mQueueScrim;
+	private View mQueueCard;
+	private View mQueueDivider;
+	private TextView mQueueTitle;
+	private ImageButton mQueueClose;
+	private boolean mQueueFragmentAdded = false;
 
 	// --- built-in synced lyrics panel (merged add-ons) ---
 	private static final int MSG_AIO_TICK = 400;
+	private static final int MSG_PREVIEW_TICK = 401;
 	private View mAioPanel;
 	private ImageView mAioBackThumb;
 	private TextView mAioNpTitle, mAioNpStatus;
@@ -128,11 +147,41 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	private final ExecutorService mAioExec = Executors.newSingleThreadExecutor();
 	private boolean mAioLyricsVisible = false;
 
+	// --- menu ids specific to the redesign ---
+	private static final int MENU_OPEN_FILES = 500;
+	private static final int MENU_SEARCH_LIBRARY = 501;
+	private static final int MENU_THEME_MODE = 502;
+	private static final int MENU_SHUFFLE_MODE = 504;
+	private static final int MENU_REPEAT_MODE = 505;
+	private static final int MENU_OPEN_LIBRARY = 506;
+	private static final int MENU_EQUALIZER = 507;
+
+	private static final int[] FINISH_LABELS = {
+		R.string.no_repeat, R.string.repeat, R.string.repeat_current_song,
+		R.string.stop_current_song, R.string.random
+	};
+	private static final int[] SHUFFLE_LABELS = {
+		R.string.no_shuffle, R.string.shuffle_songs, R.string.shuffle_albums
+	};
+	private static final int[] THEME_MODES = {
+		ThemeMode.MODE_SYSTEM, ThemeMode.MODE_LIGHT, ThemeMode.MODE_DARK, ThemeMode.MODE_AMOLED
+	};
+
+	private int mAppliedThemeMode;
+
+	private static final int dp(View v, int value) {
+		return Math.round(value * v.getResources().getDisplayMetrics().density);
+	}
+
 	@Override
 	public void onCreate(Bundle icicle)
 	{
 		ThemeHelper.setTheme(this, R.style.Playback);
+		// The new single-page layout draws its own minimal top bar.
+		getTheme().applyStyle(R.style.AioNoActionBar, true);
 		super.onCreate(icicle);
+
+		ThemeMode.applyEdgeToEdge(this);
 
 		// Now Playing is the launcher entry point, so ask for the media
 		// permissions here on a fresh install instead of waiting for the
@@ -142,45 +191,58 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		}
 
 		setTitle(R.string.playback_view);
+		setContentView(R.layout.full_playback);
 
-		SharedPreferences settings = SharedPrefHelper.getSettings(this);
-		int displayMode = Integer.parseInt(settings.getString(PrefKeys.DISPLAY_MODE, PrefDefaults.DISPLAY_MODE));
-		mDisplayMode = displayMode;
+		mRoot = findViewById(R.id.aio_np_root);
+		mStatusSpacer = findViewById(R.id.aio_status_spacer);
+		mTopTitle = (TextView) findViewById(R.id.aio_top_title);
+		mOverflowButton = (ImageButton) findViewById(R.id.aio_overflow);
+		mBottomNavContainer = findViewById(R.id.aio_bottom_nav_container);
+		mBottomNav = (LinearLayout) findViewById(R.id.aio_bottom_nav);
+		mBottomNavDivider = findViewById(R.id.aio_nav_divider);
 
-		int layout = R.layout.full_playback;
-		int coverStyle;
-
-		switch (displayMode) {
-		default:
-			Log.w("VanillaMusic", "Invalid display mode given. Defaulting to widget mode.");
-			// fall through
-		case DISPLAY_INFO_WIDGETS:
-			coverStyle = CoverBitmap.STYLE_NO_INFO;
-			layout = R.layout.full_playback_alt;
-			break;
-		case DISPLAY_INFO_OVERLAP:
-			coverStyle = CoverBitmap.STYLE_OVERLAPPING_BOX;
-			break;
-		case DISPLAY_INFO_BELOW:
-			coverStyle = CoverBitmap.STYLE_INFO_BELOW;
-			break;
-		}
-
-		setContentView(layout);
-
-		CoverView coverView = (CoverView)findViewById(R.id.cover_view);
-		coverView.setup(mLooper, this, coverStyle);
+		CoverView coverView = (CoverView) findViewById(R.id.cover_view);
+		coverView.setup(mLooper, this, CoverBitmap.STYLE_NO_INFO);
 		coverView.setOnClickListener(this);
 		coverView.setOnLongClickListener(this);
 		mCoverView = coverView;
 
+		mTitle = (TextView) findViewById(R.id.title);
+		mSubtitle = (TextView) findViewById(R.id.aio_subtitle);
+
+		mFavoriteButton = (ImageButton) findViewById(R.id.aio_favorite);
+		mFavoriteButton.setOnClickListener(this);
+
+		mLyricsPreview = findViewById(R.id.aio_lyrics_preview);
+		mLyricsPreview.setOnClickListener(this);
+		mLpPrev = (TextView) findViewById(R.id.aio_lp_prev);
+		mLpCurrent = (TextView) findViewById(R.id.aio_lp_current);
+		mLpNext = (TextView) findViewById(R.id.aio_lp_next);
+
+		mUpNextText = (TextView) findViewById(R.id.aio_up_next);
+		findViewById(R.id.aio_up_next_row).setOnClickListener(this);
+		findViewById(R.id.aio_queue_chevron).setOnClickListener(this);
+
+		mQueueOverlay = findViewById(R.id.aio_queue_overlay);
+		mQueueScrim = findViewById(R.id.aio_queue_scrim);
+		mQueueCard = findViewById(R.id.aio_queue_card);
+		mQueueDivider = findViewById(R.id.aio_queue_divider);
+		mQueueTitle = (TextView) findViewById(R.id.aio_queue_title);
+		mQueueClose = (ImageButton) findViewById(R.id.aio_queue_close);
+		mQueueScrim.setOnClickListener(this);
+		mQueueClose.setOnClickListener(this);
+		DisplayMetrics dm = getResources().getDisplayMetrics();
+		ViewGroup.LayoutParams qlp = mQueueCard.getLayoutParams();
+		qlp.height = Math.round(dm.heightPixels * 0.62f);
+		mQueueCard.setLayoutParams(qlp);
+
 		mAioPanel = findViewById(R.id.aio_np_panel);
 		if (mAioPanel != null) {
-			mAioBackThumb = (ImageView)mAioPanel.findViewById(R.id.aio_np_back_thumb);
-			mAioNpTitle = (TextView)mAioPanel.findViewById(R.id.aio_np_title);
-			mAioNpStatus = (TextView)mAioPanel.findViewById(R.id.aio_np_status);
-			mAioNpScroll = (ScrollView)mAioPanel.findViewById(R.id.aio_np_scroll);
-			mAioNpLines = (LinearLayout)mAioPanel.findViewById(R.id.aio_np_lines);
+			mAioBackThumb = (ImageView) mAioPanel.findViewById(R.id.aio_np_back_thumb);
+			mAioNpTitle = (TextView) mAioPanel.findViewById(R.id.aio_np_title);
+			mAioNpStatus = (TextView) mAioPanel.findViewById(R.id.aio_np_status);
+			mAioNpScroll = (ScrollView) mAioPanel.findViewById(R.id.aio_np_scroll);
+			mAioNpLines = (LinearLayout) mAioPanel.findViewById(R.id.aio_np_lines);
 			mAioNpEmpty = mAioPanel.findViewById(R.id.aio_np_empty);
 			mAioBackThumb.setOnClickListener(this);
 			mAioPanel.findViewById(R.id.aio_np_search).setOnClickListener(this);
@@ -189,46 +251,214 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			mAioController.setStyle(AioPrefs.lyricsTextSizeSp(this), AioPrefs.lyricsAutoScroll(this));
 		}
 
-		TableLayout table = (TableLayout)findViewById(R.id.info_table);
-		if (table != null) {
-			table.setOnClickListener(this);
-			table.setOnLongClickListener(this);
-			mInfoTable = table;
+		LinearLayout nav = mBottomNav;
+		for (int i = 0; i < NAV_IDS.length; i++) {
+			final int index = i;
+			View item = findViewById(NAV_IDS[i]);
+			item.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					onNavClick(index);
+				}
+			});
 		}
 
-		mTitle = (TextView)findViewById(R.id.title);
-		mAlbum = (TextView)findViewById(R.id.album);
-		mArtist = (TextView)findViewById(R.id.artist);
-
-		mQueuePosView = (TextView)findViewById(R.id.queue_pos);
-
-		mGenreView = (TextView)findViewById(R.id.genre);
-		mTrackView = (TextView)findViewById(R.id.track);
-		mYearView = (TextView)findViewById(R.id.year);
-		mComposerView = (TextView)findViewById(R.id.composer);
-		mPathView = (TextView)findViewById(R.id.path);
-		mFormatView = (TextView)findViewById(R.id.format);
-		mReplayGainView = (TextView)findViewById(R.id.replaygain);
-
 		bindControlButtons();
+		mOverflowButton.setOnClickListener(this);
 
-		setControlsVisible(settings.getBoolean(PrefKeys.VISIBLE_CONTROLS, PrefDefaults.VISIBLE_CONTROLS));
-		setExtraInfoVisible(settings.getBoolean(PrefKeys.VISIBLE_EXTRA_INFO, PrefDefaults.VISIBLE_EXTRA_INFO));
+		applyInsets();
+		applyThemePalette();
+
+		mAppliedThemeMode = ThemeMode.getMode(this);
+		updateUpNext();
 	}
 
 	@Override
 	public void onStart()
 	{
 		super.onStart();
-
 		SharedPreferences settings = SharedPrefHelper.getSettings(this);
-		if (mDisplayMode != Integer.parseInt(settings.getString(PrefKeys.DISPLAY_MODE, PrefDefaults.DISPLAY_MODE))) {
-			finish();
-			startActivity(new Intent(this, FullPlaybackActivity.class));
-		}
-
 		mCoverPressAction = Action.getAction(settings, PrefKeys.COVER_PRESS_ACTION, PrefDefaults.COVER_PRESS_ACTION);
 		mCoverLongPressAction = Action.getAction(settings, PrefKeys.COVER_LONGPRESS_ACTION, PrefDefaults.COVER_LONGPRESS_ACTION);
+	}
+
+	private void applyInsets() {
+		ViewCompat.setOnApplyWindowInsetsListener(mRoot, (v, insets) -> {
+			Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+			Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+			int bottom = Math.max(bars.bottom, ime.bottom);
+			mRoot.setPadding(bars.left, 0, bars.right, 0);
+			ViewGroup.LayoutParams sp = mStatusSpacer.getLayoutParams();
+			if (sp.height != bars.top) {
+				sp.height = bars.top;
+				mStatusSpacer.setLayoutParams(sp);
+			}
+			mBottomNav.setPadding(0, dp(mBottomNav, 6), 0, dp(mBottomNav, 6) + bottom);
+			if (mAioPanel != null) {
+				mAioPanel.setPadding(0, bars.top, 0, bottom);
+			}
+			if (mQueueCard != null) {
+				mQueueCard.setPadding(0, 0, 0, bottom);
+			}
+			return insets;
+		});
+		ViewCompat.requestApplyInsets(mRoot);
+	}
+
+	/**
+	 * Applies the current four-mode theme palette (Follow system / Light /
+	 * Dark / AMOLED) to every element of the Now Playing page.
+	 */
+	private void applyThemePalette() {
+		final int bg = ThemeMode.background(this);
+		final int bar = ThemeMode.barBackground(this);
+		final int drawer = ThemeMode.drawerBackground(this);
+		final int primary = ThemeMode.textPrimary(this);
+		final int secondary = ThemeMode.textSecondary(this);
+		final int muted = ThemeMode.textMuted(this);
+		final int iconInactive = ThemeMode.iconInactive(this);
+		final int divider = ThemeMode.divider(this);
+		final int card = ThemeMode.cardBackground(this);
+		final int accent = ThemeMode.ACCENT;
+
+		mRoot.setBackgroundColor(bg);
+		mTopTitle.setTextColor(primary);
+		mOverflowButton.setColorFilter(primary);
+
+		// Cover placeholder + rounded outline
+		View cover = mCoverView;
+		if (cover != null) {
+			GradientDrawable coverBg = new GradientDrawable();
+			coverBg.setColor(card);
+			coverBg.setCornerRadius(dp(cover, 18));
+			cover.setBackground(coverBg);
+		}
+
+		mTitle.setTextColor(primary);
+		mSubtitle.setTextColor(secondary);
+
+		// Seek bar
+		if (mSeekBar != null) {
+			mSeekBar.setProgressTintList(ColorStateList.valueOf(accent));
+			mSeekBar.setProgressBackgroundTintList(ColorStateList.valueOf(ThemeMode.track(this)));
+			mSeekBar.setThumbTintList(ColorStateList.valueOf(accent));
+		}
+		if (mElapsedView != null) mElapsedView.setTextColor(secondary);
+		if (mDurationView != null) mDurationView.setTextColor(secondary);
+
+		// Controls: left repeat toggle, prev, play (teal circle), next, heart
+		ImageView end = (ImageView) findViewById(R.id.end_action);
+		if (end != null) end.setColorFilter(primary);
+		ImageView prev = (ImageView) findViewById(R.id.previous);
+		if (prev != null) prev.setColorFilter(primary);
+		ImageView next = (ImageView) findViewById(R.id.next);
+		if (next != null) next.setColorFilter(primary);
+		if (mPlayPauseButton != null) {
+			GradientDrawable circle = new GradientDrawable();
+			circle.setShape(GradientDrawable.OVAL);
+			circle.setColor(accent);
+			mPlayPauseButton.setBackground(circle);
+		}
+		updateRepeatTint();
+
+		// Favorite heart
+		mFavoriteButton.setImageResource(mFavoriteOn ? R.drawable.aio_ic_heart_filled : R.drawable.aio_ic_heart_outline);
+		mFavoriteButton.setColorFilter(mFavoriteOn ? accent : secondary);
+
+		// Lyrics preview card
+		GradientDrawable cardBg = new GradientDrawable();
+		cardBg.setColor(card);
+		cardBg.setCornerRadius(dp(mLyricsPreview, 16));
+		mLyricsPreview.setBackground(cardBg);
+		mLpCurrent.setTextColor(primary);
+		mLpPrev.setTextColor(muted);
+		mLpNext.setTextColor(muted);
+
+		// Up next
+		mUpNextText.setTextColor(secondary);
+		ImageView chevron = (ImageView) findViewById(R.id.aio_queue_chevron);
+		if (chevron != null) chevron.setColorFilter(secondary);
+
+		// Bottom navigation bar
+		mBottomNavContainer.setBackgroundColor(bar);
+		mBottomNavDivider.setBackgroundColor(divider);
+		for (int i = 0; i < NAV_IDS.length; i++) {
+			ImageView icon = (ImageView) findViewById(NAV_ICON_IDS[i]);
+			TextView label = (TextView) findViewById(NAV_LABEL_IDS[i]);
+			boolean active = (i == 0); // Now Playing is always "Home"
+			icon.setColorFilter(active ? accent : iconInactive);
+			label.setTextColor(active ? accent : iconInactive);
+			label.setVisibility(active ? View.VISIBLE : View.INVISIBLE);
+		}
+
+		// Lyrics full-screen panel
+		if (mAioPanel != null) {
+			mAioPanel.setBackgroundColor(bg);
+			if (mAioNpTitle != null) mAioNpTitle.setTextColor(primary);
+			if (mAioNpStatus != null) mAioNpStatus.setTextColor(secondary);
+		}
+
+		// Queue bottom sheet
+		GradientDrawable queueBg = new GradientDrawable();
+		queueBg.setColor(drawer);
+		float r = dp(mQueueCard, 22);
+		queueBg.setCornerRadii(new float[] { r, r, r, r, 0, 0, 0, 0 });
+		mQueueCard.setBackground(queueBg);
+		mQueueDivider.setBackgroundColor(divider);
+		mQueueTitle.setTextColor(primary);
+		mQueueClose.setColorFilter(secondary);
+
+		// Dialog colours / system bar icon polarity follow the theme.
+		ThemeMode.applySystemBarIcons(this);
+	}
+
+	private void updateRepeatTint() {
+		ImageView end = (ImageView) findViewById(R.id.end_action);
+		if (end == null) return;
+		int finish = PlaybackService.finishAction(mState);
+		boolean active = finish != SongTimeline.FINISH_STOP;
+		end.setColorFilter(active ? ThemeMode.ACCENT : ThemeMode.textPrimary(this));
+	}
+
+	private void updateFavoriteState(boolean found) {
+		mFavoriteOn = found;
+		if (mFavoriteButton != null) {
+			mFavoriteButton.setImageResource(found ? R.drawable.aio_ic_heart_filled : R.drawable.aio_ic_heart_outline);
+			mFavoriteButton.setColorFilter(found ? ThemeMode.ACCENT : ThemeMode.textSecondary(this));
+			mFavoriteButton.setContentDescription(getString(found ? R.string.remove_from_favorites : R.string.add_to_favorites));
+		}
+	}
+
+	private void onNavClick(int index) {
+		switch (index) {
+			case 0: // Home: close any open drawer/overlay and show Now Playing
+				if (mAioLyricsVisible) hideLyricsPanel();
+				closeQueueSheet();
+				break;
+			case 1:
+				openLibrarySheet(MediaUtils.TYPE_SONG, null);
+				break;
+			case 2:
+				openLibrarySheet(MediaUtils.TYPE_ALBUM, null);
+				break;
+			case 3:
+				openLibrarySheet(MediaUtils.TYPE_ARTIST, null);
+				break;
+			case 4:
+				openLibrarySheet(MediaUtils.TYPE_PLAYLIST, null);
+				break;
+		}
+	}
+
+	private void openLibrarySheet(int tabType, String folder) {
+		Intent intent = new Intent(this, LibraryActivity.class);
+		intent.putExtra(LibraryActivity.EXTRA_SHEET, true);
+		intent.putExtra(LibraryActivity.EXTRA_SHEET_TAB, tabType);
+		if (folder != null) {
+			intent.putExtra("type", MediaUtils.TYPE_FILE);
+			intent.putExtra("folder", folder);
+		}
+		startActivity(intent);
 	}
 
 	/**
@@ -272,6 +502,10 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	protected void onStateChange(int state, int toggled)
 	{
 		super.onStateChange(state, toggled);
+		updateRepeatTint();
+		if ((toggled & PlaybackService.FLAG_PLAYING) != 0) {
+			schedulePreviewTick();
+		}
 
 		if ((toggled & (PlaybackService.FLAG_NO_MEDIA|PlaybackService.FLAG_EMPTY_QUEUE)) != 0) {
 			if ((state & PlaybackService.FLAG_NO_MEDIA) != 0) {
@@ -282,9 +516,6 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 				hideMessageOverlay();
 			}
 		}
-
-		if (mQueuePosView != null)
-			updateQueuePosition();
 	}
 
 	@Override
@@ -292,14 +523,11 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		if (mTitle != null) {
 			if (song == null) {
 				mTitle.setText(null);
-				mAlbum.setText(null);
-				mArtist.setText(null);
+				mSubtitle.setText(null);
 			} else {
 				mTitle.setText(song.title);
-				mAlbum.setText(song.album);
-				mArtist.setText(song.artist);
+				mSubtitle.setText(buildSubtitle(song));
 			}
-			updateQueuePosition();
 		}
 
 		mCurrentSong = song;
@@ -311,84 +539,385 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			}
 		}
 
+		loadLyricsPreview(song);
+		updateUpNext();
+
 		mHandler.sendEmptyMessage(MSG_LOAD_FAVOURITE_INFO);
 
-		// All quick UI updates are done: Time to update the cover
-		// and parse additional info
-		if (mExtraInfoVisible) {
-			mHandler.sendEmptyMessage(MSG_LOAD_EXTRA_INFO);
-		}
 		super.onSongChange(song);
 	}
 
-	/**
-	 * Update the queue position display. mQueuePos must not be null.
-	 */
-	private void updateQueuePosition()
-	{
-		if (PlaybackService.finishAction(mState) == SongTimeline.FINISH_RANDOM) {
-			// Not very useful in random mode; it will always show something
-			// like 11/13 since the timeline is trimmed to 10 previous songs.
-			// So just hide it.
-			mQueuePosView.setText(null);
-		} else {
-			PlaybackService service = PlaybackService.get(this);
-			mQueuePosView.setText((service.getTimelinePosition() + 1) + "/" + service.getTimelineLength());
+	private String buildSubtitle(Song song) {
+		String artist = song.artist;
+		String album = song.album;
+		boolean hasArtist = artist != null && artist.trim().length() > 0 && !"<unknown>".equals(artist);
+		boolean hasAlbum = album != null && album.trim().length() > 0 && !"<unknown>".equals(album);
+		if (hasArtist && hasAlbum) {
+			return artist + " • " + album;
 		}
-		mQueuePosView.requestLayout(); // ensure queue pos column has enough room
+		if (hasArtist) return artist;
+		if (hasAlbum) return album;
+		return "";
 	}
 
 	@Override
 	public void onPositionInfoChanged()
 	{
-		if (mQueuePosView != null)
-			mUiHandler.sendEmptyMessage(MSG_UPDATE_POSITION);
 	}
 
 	@Override
-	public boolean onCreateOptionsMenu(Menu menu)
-	{
-		super.onCreateOptionsMenu(menu);
-		menu.add(0, MENU_DELETE, 30, R.string.delete);
-		SubMenu enqueueMenu = menu.addSubMenu(0, MENU_ENQUEUE, 30, R.string.enqueue_current);
-		SubMenu moreMenu = menu.addSubMenu(0, MENU_MORE, 30, R.string.more_from_current);
-		menu.addSubMenu(0, MENU_ADD_TO_PLAYLIST, 30, R.string.add_to_playlist);
-		menu.add(0, MENU_SHARE, 30, R.string.share);
-
-		// Built-in add-ons: one tap away, no nested plugins menu
-		menu.add(0, MENU_TAG_EDITOR, 25, R.string.aio_tag_editor);
-		menu.add(0, MENU_FETCH_LYRICS, 26, R.string.aio_fetch_lyrics);
-		menu.add(0, MENU_FETCH_COVER, 27, R.string.aio_fetch_cover);
-		menu.add(0, MENU_FETCH_METADATA, 28, R.string.aio_fetch_metadata);
-
-		mFavorites = menu.add(0, MENU_SONG_FAVORITE, 0, R.string.add_to_favorites)
-			.setIcon(R.drawable.btn_rating_star_off_mtrl_alpha)
-			.setShowAsActionFlags(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-
-		// Subitems of 'enqueue...'
-		enqueueMenu.add(0, MENU_ENQUEUE_ALBUM, 30, R.string.album);
-		enqueueMenu.add(0, MENU_ENQUEUE_ARTIST, 30, R.string.artist);
-		enqueueMenu.add(0, MENU_ENQUEUE_GENRE, 30, R.string.genre);
-
-		// Subitems of 'more from...'
-		moreMenu.add(0, MENU_MORE_ALBUM, 30, R.string.album);
-		moreMenu.add(0, MENU_MORE_ARTIST, 30, R.string.artist);
-		moreMenu.add(0, MENU_MORE_GENRE, 30, R.string.genre);
-		moreMenu.add(0, MENU_MORE_FOLDER, 30, R.string.folder);
-
-		// ensure that mFavorites is updated
-		mHandler.sendEmptyMessage(MSG_LOAD_FAVOURITE_INFO);
-		return true;
+	public void onTimelineChanged() {
+		updateUpNext();
 	}
 
-	@Override
-	public boolean onOptionsItemSelected(MenuItem item)
-	{
+	private void updateUpNext() {
+		if (mUpNextText == null) return;
+		String nextTitle = null;
+		if (PlaybackService.hasInstance()) {
+			try {
+				Song next = PlaybackService.get(this).getSong(1);
+				if (next != null && next.title != null && next.title.trim().length() > 0) {
+					nextTitle = next.title;
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		if (nextTitle == null) {
+			mUpNextText.setText(R.string.aio_up_next_none);
+		} else {
+			mUpNextText.setText(getString(R.string.aio_up_next, nextTitle));
+		}
+	}
+
+	// ------------------------------------------------------------------
+	// Live synced-lyrics preview card (3 lines, auto-scrolling)
+	// ------------------------------------------------------------------
+
+	private void showLyricsPreviewEmpty() {
+		mPreviewDoc = null;
+		mPreviewIndex = -2;
+		if (mLyricsPreview != null) {
+			mLyricsPreview.setVisibility(View.GONE);
+		}
+		mUiHandler.removeMessages(MSG_PREVIEW_TICK);
+	}
+
+	private void loadLyricsPreview(final Song song) {
+		mPreviewDoc = null;
+		mPreviewIndex = -2;
+		mPreviewPath = song == null ? null : song.path;
+		if (mLyricsPreview == null) return;
+		mLyricsPreview.setVisibility(View.GONE);
+		if (song == null || song.path == null) {
+			return;
+		}
+		final String path = song.path;
+		mAioExec.execute(new Runnable() {
+			@Override
+			public void run() {
+				final File f = new File(path);
+				LocalLyrics.Result res = f.exists() ? LocalLyrics.load(f) : null;
+				final LrcParser.Document doc = res == null ? null : LrcParser.parse(res.text);
+				mUiHandler.post(new Runnable() {
+					@Override
+					public void run() {
+						if (isFinishing() || isDestroyed()) return;
+						if (mCurrentSong == null || mCurrentSong.path == null || !path.equals(mCurrentSong.path)) return;
+						applyLyricsPreview(doc);
+					}
+				});
+			}
+		});
+	}
+
+	private void applyLyricsPreview(LrcParser.Document doc) {
+		if (doc == null || doc.isEmpty()) {
+			showLyricsPreviewEmpty();
+			return;
+		}
+		mPreviewDoc = doc;
+		mPreviewIndex = -2;
+		mLyricsPreview.setVisibility(View.VISIBLE);
+		if (doc.synced) {
+			updateLyricsPreviewAt(currentPlaybackPosition());
+			schedulePreviewTick();
+		} else {
+			// Plain lyrics: show the first up to three non-empty lines.
+			String[] lines = firstPlainLines(doc, 3);
+			setPreviewLine(mLpPrev, lines[0]);
+			setPreviewLine(mLpCurrent, lines[1]);
+			setPreviewLine(mLpNext, lines[2]);
+			mLpPrev.setTextColor(ThemeMode.textMuted(this));
+			mLpCurrent.setTextColor(ThemeMode.textPrimary(this));
+			mLpNext.setTextColor(ThemeMode.textMuted(this));
+		}
+	}
+
+	private String[] firstPlainLines(LrcParser.Document doc, int max) {
+		List<String> out = new ArrayList<String>(max);
+		for (int i = 0; i < doc.lines.size() && out.size() < max; i++) {
+			String t = doc.lines.get(i).text;
+			if (t != null && t.trim().length() > 0) {
+				out.add(t.trim());
+			}
+		}
+		while (out.size() < max) out.add("");
+		return out.toArray(new String[0]);
+	}
+
+	private void setPreviewLine(TextView view, String text) {
+		if (view == null) return;
+		if (text == null) text = "";
+		view.setText(text);
+		view.setVisibility(text.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+	}
+
+	private long currentPlaybackPosition() {
+		if (!PlaybackService.hasInstance()) return 0;
+		try {
+			return PlaybackService.get(this).getPosition();
+		} catch (Throwable t) {
+			return 0;
+		}
+	}
+
+	private void updateLyricsPreviewAt(long positionMs) {
+		LrcParser.Document doc = mPreviewDoc;
+		if (doc == null || !doc.synced) return;
+		final List<LrcParser.Line> lines = doc.lines;
+		int active = -1;
+		for (int i = 0; i < lines.size(); i++) {
+			if (lines.get(i).timeMs <= positionMs) {
+				active = i;
+			} else {
+				break;
+			}
+		}
+		if (active == mPreviewIndex) return;
+		mPreviewIndex = active;
+		String prev = active > 0 ? lines.get(active - 1).text : "";
+		String cur;
+		String next;
+		if (active < 0) {
+			cur = lines.isEmpty() ? "" : lines.get(0).text;
+			next = lines.size() > 1 ? lines.get(1).text : "";
+		} else {
+			cur = lines.get(active).text;
+			next = active + 1 < lines.size() ? lines.get(active + 1).text : "";
+		}
+		if (cur == null || cur.trim().isEmpty()) cur = "♪";
+		setPreviewLine(mLpPrev, prev);
+		setPreviewLine(mLpCurrent, cur);
+		setPreviewLine(mLpNext, next);
+	}
+
+	private void schedulePreviewTick() {
+		mUiHandler.removeMessages(MSG_PREVIEW_TICK);
+		if (mPreviewDoc != null && mPreviewDoc.synced && (mState & PlaybackService.FLAG_PLAYING) != 0) {
+			mUiHandler.sendEmptyMessageDelayed(MSG_PREVIEW_TICK, 250);
+		}
+	}
+
+	private void updateLyricsPreviewTick() {
+		if (mPreviewDoc != null && mPreviewDoc.synced) {
+			updateLyricsPreviewAt(currentPlaybackPosition());
+		}
+		schedulePreviewTick();
+	}
+
+	// ------------------------------------------------------------------
+	// Playback queue bottom sheet
+	// ------------------------------------------------------------------
+
+	private void openQueueSheet() {
+		if (mQueueOverlay == null) return;
+		if (!mQueueFragmentAdded) {
+			mQueueFragmentAdded = true;
+			getFragmentManager().beginTransaction()
+				.replace(R.id.aio_queue_container, new ShowQueueFragment())
+				.commitAllowingStateLoss();
+		}
+		if (mQueueOverlay.getVisibility() == View.VISIBLE) return;
+		mQueueOverlay.setVisibility(View.VISIBLE);
+		mQueueScrim.setAlpha(0f);
+		mQueueScrim.animate().alpha(1f).setDuration(220).start();
+		mQueueCard.post(new Runnable() {
+			@Override
+			public void run() {
+				mQueueCard.setTranslationY(mQueueCard.getHeight());
+				mQueueCard.animate().translationY(0f).setDuration(240).start();
+			}
+		});
+	}
+
+	private void closeQueueSheet() {
+		if (mQueueOverlay == null || mQueueOverlay.getVisibility() != View.VISIBLE) return;
+		mQueueScrim.animate().alpha(0f).setDuration(180).start();
+		mQueueCard.animate().translationY(mQueueCard.getHeight()).setDuration(200)
+			.withEndAction(new Runnable() {
+				@Override
+				public void run() {
+					mQueueOverlay.setVisibility(View.GONE);
+				}
+			}).start();
+	}
+
+	private boolean isQueueSheetOpen() {
+		return mQueueOverlay != null && mQueueOverlay.getVisibility() == View.VISIBLE;
+	}
+
+	// ------------------------------------------------------------------
+	// Overflow menu (custom, since the ActionBar is hidden)
+	// ------------------------------------------------------------------
+
+	private void addMenuEntry(List<String> labels, List<Integer> ids, String label, int id) {
+		labels.add(label);
+		ids.add(id);
+	}
+
+	private void showOverflowMenu() {
+		final List<String> labels = new ArrayList<String>();
+		final List<Integer> ids = new ArrayList<Integer>();
 		final Song song = mCurrentSong;
 
-		switch (item.getItemId()) {
+		if (song != null) {
+			addMenuEntry(labels, ids, getString(R.string.aio_tag_editor), MENU_TAG_EDITOR);
+			addMenuEntry(labels, ids, getString(R.string.aio_fetch_lyrics), MENU_FETCH_LYRICS);
+			addMenuEntry(labels, ids, getString(R.string.aio_fetch_cover), MENU_FETCH_COVER);
+			addMenuEntry(labels, ids, getString(R.string.aio_fetch_metadata), MENU_FETCH_METADATA);
+			addMenuEntry(labels, ids, getString(R.string.add_to_playlist), MENU_ADD_TO_PLAYLIST);
+			addMenuEntry(labels, ids, getString(R.string.share), MENU_SHARE);
+			addMenuEntry(labels, ids, getString(R.string.enqueue_current_album), MENU_ENQUEUE_ALBUM);
+			addMenuEntry(labels, ids, getString(R.string.enqueue_current_artist), MENU_ENQUEUE_ARTIST);
+			addMenuEntry(labels, ids, getString(R.string.enqueue_current_genre), MENU_ENQUEUE_GENRE);
+			addMenuEntry(labels, ids, getString(R.string.more_from_album), MENU_MORE_ALBUM);
+			addMenuEntry(labels, ids, getString(R.string.more_from_artist), MENU_MORE_ARTIST);
+			addMenuEntry(labels, ids, getString(R.string.aio_more_genre), MENU_MORE_GENRE);
+			addMenuEntry(labels, ids, getString(R.string.aio_more_folder), MENU_MORE_FOLDER);
+			addMenuEntry(labels, ids, getString(R.string.delete), MENU_DELETE);
+		}
+		addMenuEntry(labels, ids, getString(R.string.aio_menu_library), MENU_OPEN_LIBRARY);
+		addMenuEntry(labels, ids, getString(R.string.aio_menu_files), MENU_OPEN_FILES);
+		addMenuEntry(labels, ids, getString(R.string.aio_menu_search_library), MENU_SEARCH_LIBRARY);
+		addMenuEntry(labels, ids, getString(R.string.show_queue), MENU_SHOW_QUEUE);
+		addMenuEntry(labels, ids, getString(R.string.save_as_playlist), MENU_SAVE_QUEUE);
+		addMenuEntry(labels, ids, getString(R.string.jump_to_time), MENU_JUMP_TO_TIME);
+		addMenuEntry(labels, ids, getString(R.string.dequeue_rest), MENU_CLEAR_QUEUE);
+		addMenuEntry(labels, ids, getString(R.string.empty_the_queue), MENU_EMPTY_QUEUE);
+
+		int finish = PlaybackService.finishAction(mState);
+		if (finish < 0 || finish >= FINISH_LABELS.length) finish = 0;
+		addMenuEntry(labels, ids, getString(R.string.aio_menu_repeat, getString(FINISH_LABELS[finish])), MENU_REPEAT_MODE);
+
+		int shuffle = PlaybackService.shuffleMode(mState);
+		if (shuffle < 0 || shuffle >= SHUFFLE_LABELS.length) shuffle = 0;
+		addMenuEntry(labels, ids, getString(R.string.aio_menu_shuffle, getString(SHUFFLE_LABELS[shuffle])), MENU_SHUFFLE_MODE);
+
+		addMenuEntry(labels, ids, getString(R.string.aio_menu_theme,
+			getString(ThemeMode.labelRes(ThemeMode.getMode(this)))), MENU_THEME_MODE);
+		addMenuEntry(labels, ids, getString(R.string.equalizer), MENU_EQUALIZER);
+		addMenuEntry(labels, ids, getString(R.string.settings), MENU_PREFS);
+
+		new AlertDialog.Builder(this)
+			.setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
+				@Override
+				public void onClick(DialogInterface dialog, int which) {
+					dialog.dismiss();
+					dispatchFullMenu(ids.get(which));
+				}
+			})
+			.show();
+	}
+
+	private void showThemeDialog() {
+		final String[] items = new String[THEME_MODES.length];
+		int checked = 0;
+		int current = ThemeMode.getMode(this);
+		for (int i = 0; i < THEME_MODES.length; i++) {
+			items[i] = getString(ThemeMode.labelRes(THEME_MODES[i]));
+			if (THEME_MODES[i] == current) checked = i;
+		}
+		new AlertDialog.Builder(this)
+			.setTitle(R.string.aio_theme_dialog_title)
+			.setSingleChoiceItems(items, checked, new DialogInterface.OnClickListener() {
+				@Override
+				public void onClick(DialogInterface dialog, int which) {
+					dialog.dismiss();
+					int mode = THEME_MODES[which];
+					if (mode != ThemeMode.getMode(FullPlaybackActivity.this)) {
+						ThemeMode.setMode(FullPlaybackActivity.this, mode);
+						recreate();
+					}
+				}
+			})
+			.setNegativeButton(android.R.string.cancel, null)
+			.show();
+	}
+
+	private void showShuffleDialog() {
+		final String[] items = new String[SHUFFLE_LABELS.length];
+		for (int i = 0; i < SHUFFLE_LABELS.length; i++) items[i] = getString(SHUFFLE_LABELS[i]);
+		int current = PlaybackService.shuffleMode(mState);
+		new AlertDialog.Builder(this)
+			.setTitle(R.string.aio_shuffle_dialog_title)
+			.setSingleChoiceItems(items, current, new DialogInterface.OnClickListener() {
+				@Override
+				public void onClick(DialogInterface dialog, int which) {
+					dialog.dismiss();
+					setState(PlaybackService.get(FullPlaybackActivity.this).setShuffleMode(which));
+				}
+			})
+			.setNegativeButton(android.R.string.cancel, null)
+			.show();
+	}
+
+	private void showRepeatDialog() {
+		final String[] items = new String[FINISH_LABELS.length];
+		for (int i = 0; i < FINISH_LABELS.length; i++) items[i] = getString(FINISH_LABELS[i]);
+		int current = PlaybackService.finishAction(mState);
+		new AlertDialog.Builder(this)
+			.setTitle(R.string.aio_repeat_dialog_title)
+			.setSingleChoiceItems(items, current, new DialogInterface.OnClickListener() {
+				@Override
+				public void onClick(DialogInterface dialog, int which) {
+					dialog.dismiss();
+					setState(PlaybackService.get(FullPlaybackActivity.this).setFinishAction(which));
+				}
+			})
+			.setNegativeButton(android.R.string.cancel, null)
+			.show();
+	}
+
+	/**
+	 * Dispatches every overflow action by menu id.
+	 */
+	private boolean dispatchFullMenu(int id) {
+		final Song song = mCurrentSong;
+		switch (id) {
 		case android.R.id.home:
 			openLibrary(null, -1);
+			break;
+		case MENU_OPEN_LIBRARY:
+			openLibrary(null, -1);
+			break;
+		case MENU_OPEN_FILES:
+			openLibrarySheet(MediaUtils.TYPE_FILE, null);
+			break;
+		case MENU_SEARCH_LIBRARY: {
+			Intent intent = new Intent(this, LibraryActivity.class);
+			intent.putExtra(LibraryActivity.EXTRA_SHEET, true);
+			intent.putExtra("launch_search", true);
+			startActivity(intent);
+			break;
+		}
+		case MENU_THEME_MODE:
+			showThemeDialog();
+			break;
+		case MENU_SHUFFLE_MODE:
+			showShuffleDialog();
+			break;
+		case MENU_REPEAT_MODE:
+			showRepeatDialog();
 			break;
 		case MENU_MORE_ALBUM:
 			openLibrary(song, MediaUtils.TYPE_ALBUM);
@@ -403,23 +932,16 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			openLibrary(song, MediaUtils.TYPE_FILE);
 			break;
 		case MENU_ENQUEUE_ALBUM:
-			PlaybackService.get(this).enqueueFromSong(song, MediaUtils.TYPE_ALBUM);
+			if (song != null) PlaybackService.get(this).enqueueFromSong(song, MediaUtils.TYPE_ALBUM);
 			break;
 		case MENU_ENQUEUE_ARTIST:
-			PlaybackService.get(this).enqueueFromSong(song, MediaUtils.TYPE_ARTIST);
+			if (song != null) PlaybackService.get(this).enqueueFromSong(song, MediaUtils.TYPE_ARTIST);
 			break;
 		case MENU_ENQUEUE_GENRE:
-			PlaybackService.get(this).enqueueFromSong(song, MediaUtils.TYPE_GENRE);
+			if (song != null) PlaybackService.get(this).enqueueFromSong(song, MediaUtils.TYPE_GENRE);
 			break;
 		case MENU_SONG_FAVORITE:
-			long playlistId = Playlist.getFavoritesId(this, true);
-			if (song != null) {
-				PlaylistTask playlistTask = new PlaylistTask(playlistId, getString(R.string.playlist_favorites));
-				playlistTask.audioIds = new ArrayList<Long>();
-				playlistTask.audioIds.add(song.id);
-				int action = Playlist.isInPlaylist(this, playlistId, song) ? MSG_REMOVE_FROM_PLAYLIST : MSG_ADD_TO_PLAYLIST;
-				mHandler.sendMessage(mHandler.obtainMessage(action, playlistTask));
-			}
+			toggleFavorite();
 			break;
 		case MENU_ADD_TO_PLAYLIST:
 			if (song != null) {
@@ -435,54 +957,98 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 				MediaUtils.shareMedia(this, song);
 			break;
 		case MENU_DELETE:
-			final PlaybackService playbackService = PlaybackService.get(this);
-			final PlaybackActivity activity = this;
-
 			if (song != null) {
 				String delete_message = getString(R.string.delete_file, song.title);
 				AlertDialog.Builder dialog = new AlertDialog.Builder(this);
 				dialog.setTitle(R.string.delete);
-				dialog
-					.setMessage(delete_message)
+				dialog.setMessage(delete_message)
 					.setPositiveButton(R.string.delete, new DialogInterface.OnClickListener() {
-						public void onClick(DialogInterface dialog, int id) {
-							// MSG_DELETE expects an intent (usually called from listview)
+						public void onClick(DialogInterface dialog, int which) {
 							Intent intent = new Intent();
 							intent.putExtra(LibraryAdapter.DATA_TYPE, MediaUtils.TYPE_SONG);
 							intent.putExtra(LibraryAdapter.DATA_ID, song.id);
 							mHandler.sendMessage(mHandler.obtainMessage(MSG_DELETE, intent));
 						}
 					})
-					.setNegativeButton(android.R.string.cancel, new DialogInterface.OnClickListener() {
-						public void onClick(DialogInterface dialog, int id) {
-						}
-					});
+					.setNegativeButton(android.R.string.cancel, null);
 				dialog.create().show();
 			}
 			break;
-			case MENU_TAG_EDITOR:
-				if (song != null) AioTools.openTagEditor(this, song);
-				break;
-			case MENU_FETCH_LYRICS:
-				if (song != null) AioTools.openLyrics(this, song, false);
-				break;
-			case MENU_FETCH_COVER:
-				if (song != null) AioTools.openCoverPicker(this, song);
-				break;
-			case MENU_FETCH_METADATA:
-				if (song != null) AioTools.openMetadata(this, song);
-				break;
-		default:
-			return super.onOptionsItemSelected(item);
+		case MENU_SHOW_QUEUE:
+			openQueueSheet();
+			break;
+		case MENU_HIDE_QUEUE:
+			closeQueueSheet();
+			break;
+		case MENU_CLEAR_QUEUE:
+			PlaybackService.get(this).clearQueue();
+			break;
+		case MENU_EMPTY_QUEUE:
+			PlaybackService.get(this).emptyQueue();
+			break;
+		case MENU_SAVE_QUEUE: {
+			PlaylistDialog dialog = PlaylistDialog.newInstance(this, null, null);
+			dialog.show(getFragmentManager(), "PlaylistDialog");
+			break;
 		}
-
+		case MENU_JUMP_TO_TIME:
+			JumpToTimeDialog.show(getFragmentManager());
+			break;
+		case MENU_TAG_EDITOR:
+			if (song != null) AioTools.openTagEditor(this, song);
+			break;
+		case MENU_FETCH_LYRICS:
+			if (song != null) AioTools.openLyrics(this, song, false);
+			break;
+		case MENU_FETCH_COVER:
+			if (song != null) AioTools.openCoverPicker(this, song);
+			break;
+		case MENU_FETCH_METADATA:
+			if (song != null) AioTools.openMetadata(this, song);
+			break;
+		case MENU_EQUALIZER: {
+			int session = 0;
+			if (PlaybackService.hasInstance()) {
+				try {
+					session = PlaybackService.get(this).getAudioSession();
+				} catch (Throwable ignored) {
+				}
+			}
+			try {
+				Intent effects = new Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL);
+				effects.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, getPackageName());
+				effects.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, session);
+				startActivity(effects);
+			} catch (Exception e) {
+				Toast.makeText(this, R.string.equalizer, Toast.LENGTH_SHORT).show();
+			}
+			break;
+		}
+		case MENU_PREFS:
+			startActivity(new Intent(this, PreferencesActivity.class));
+			break;
+		default:
+			return false;
+		}
 		return true;
+	}
+
+	@Override
+	public boolean onOptionsItemSelected(MenuItem item)
+	{
+		if (dispatchFullMenu(item.getItemId())) {
+			return true;
+		}
+		return super.onOptionsItemSelected(item);
 	}
 
 	@Override
 	public boolean onSearchRequested()
 	{
-		openLibrary(null, -1);
+		Intent intent = new Intent(this, LibraryActivity.class);
+		intent.putExtra(LibraryActivity.EXTRA_SHEET, true);
+		intent.putExtra("launch_search", true);
+		startActivity(intent);
 		return false;
 	}
 
@@ -499,9 +1065,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			findViewById(R.id.previous).requestFocus();
 			break;
 		case KeyEvent.KEYCODE_SEARCH:
-			Intent librarySearch = new Intent(this, LibraryActivity.class);
-			librarySearch.putExtra("launch_search", true);
-			startActivity(librarySearch);
+			onSearchRequested();
 			break;
 		default:
 			return super.onKeyDown(keyCode, event);
@@ -509,37 +1073,47 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		return true;
 	}
 
-	@Override
-	public boolean onKeyUp(int keyCode, KeyEvent event)
-	{
-		switch (keyCode) {
-			case KeyEvent.KEYCODE_DPAD_CENTER:
-			case KeyEvent.KEYCODE_ENTER:
-				setControlsVisible(!mControlsVisible);
-				mHandler.sendEmptyMessage(MSG_SAVE_CONTROLS);
-				return true;
-			case KeyEvent.KEYCODE_BACK:
-				if (mAioLyricsVisible) {
-					hideLyricsPanel();
-					return true;
-				}
-				if (mSlidingView.isShrinkable()) {
-					mSlidingView.hideSlide();
-					return true;
-				}
-		}
-
-		return super.onKeyUp(keyCode, event);
-	}
-
 	/**
-	 * Open the library activity and finish this screen so Library always ends
-	 * up as the root of the back stack (no Now Playing &lt;-&gt; Library loop).
+	 * Open the library as a bottom-sheet drawer over Now Playing, optionally
+	 * focused on the given song and media type.
 	 */
 	@Override
 	public void openLibrary(Song song, int type) {
-		super.openLibrary(song, type);
-		finish();
+		Intent intent = new Intent(this, LibraryActivity.class);
+		intent.putExtra(LibraryActivity.EXTRA_SHEET, true);
+		int tab = -1;
+		if (song != null) {
+			long id = -1;
+			String folder = null;
+			switch (type) {
+				case MediaUtils.TYPE_ARTIST:
+					id = song.artistId;
+					tab = MediaUtils.TYPE_ARTIST;
+					break;
+				case MediaUtils.TYPE_ALBUM:
+					id = song.albumId;
+					tab = MediaUtils.TYPE_ALBUM;
+					break;
+				case MediaUtils.TYPE_GENRE:
+					id = MediaUtils.queryGenreForSong(this, song.id);
+					tab = MediaUtils.TYPE_GENRE;
+					break;
+				case MediaUtils.TYPE_FILE:
+					File file = new File(song.path);
+					folder = file.getParent();
+					tab = MediaUtils.TYPE_FILE;
+					break;
+				default:
+					throw new IllegalArgumentException("Invalid media type " + type);
+			}
+			intent.putExtra("type", type);
+			intent.putExtra("id", id);
+			intent.putExtra("folder", folder);
+		}
+		if (tab != -1) {
+			intent.putExtra(LibraryActivity.EXTRA_SHEET_TAB, tab);
+		}
+		startActivity(intent);
 	}
 
 	@Override
@@ -548,162 +1122,41 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			hideLyricsPanel();
 			return;
 		}
-		if (mSlidingView != null && mSlidingView.isShrinkable()) {
-			mSlidingView.hideSlide();
+		if (isQueueSheetOpen()) {
+			closeQueueSheet();
 			return;
 		}
-		// Now Playing is the launcher entry point, so Back goes to the library
-		// instead of leaving the app.
-		openLibrary(null, -1);
+		super.onBackPressed();
 	}
 
-	/**
-	 * Set the visibility of the controls views.
-	 *
-	 * @param visible True to show, false to hide
-	 */
-	private void setControlsVisible(boolean visible)
-	{
-		int mode = visible ? View.VISIBLE : View.GONE;
-		mSlidingView.setVisibility(mode);
-		mControlsVisible = visible;
+	// ------------------------------------------------------------------
+	// Worker-thread handler
+	// ------------------------------------------------------------------
 
-		if (visible) {
-			mPlayPauseButton.requestFocus();
-		}
-	}
-
-	/**
-	 * Set the visibility of the extra metadata view.
-	 *
-	 * @param visible True to show, false to hide
-	 */
-	private void setExtraInfoVisible(boolean visible)
-	{
-		TableLayout table = mInfoTable;
-		if (table == null)
-			return;
-
-		table.setColumnCollapsed(0, !visible);
-		// Make title, album, and artist multi-line when extra info is visible
-		boolean singleLine = !visible;
-		for (int i = 0; i != 3; ++i) {
-			TableRow row = (TableRow)table.getChildAt(i);
-			((TextView)row.getChildAt(1)).setSingleLine(singleLine);
-		}
-		// toggle visibility of all but the first three rows (the title/artist/
-		// album rows)
-		int visibility = visible ? View.VISIBLE : View.GONE;
-		for (int i = table.getChildCount() - 1; i > 2 ; i--) {
-			table.getChildAt(i).setVisibility(visibility);
-		}
-		mExtraInfoVisible = visible;
-		if (visible && !mHandler.hasMessages(MSG_LOAD_EXTRA_INFO)) {
-			mHandler.sendEmptyMessage(MSG_LOAD_EXTRA_INFO);
-		}
-	}
-
-	/**
-	 * Retrieve the extra metadata for the current song.
-	 */
-	private void loadExtraInfo()
-	{
-		Song song = mCurrentSong;
-
-		mGenre = null;
-		mTrack = null;
-		mYear = null;
-		mComposer = null;
-		mPath = null;
-		mFormat = null;
-		mReplayGain = null;
-
-		if(song != null) {
-			MediaMetadataExtractor data = new MediaMetadataExtractor(song.path);
-
-			mGenre = data.getFirst(MediaMetadataExtractor.GENRE);
-			mTrack = song.getTrackAndDiscNumber();
-			mComposer = data.getFirst(MediaMetadataExtractor.COMPOSER);
-			mYear = data.getFirst(MediaMetadataExtractor.YEAR);
-			mPath = song.path;
-
-			mFormat = data.getFormat();
-
-			BastpUtil.GainValues rg = PlaybackService.get(this).getReplayGainValues(song.path);
-			mReplayGain = String.format("found=%s, track=%.2f, album=%.2f", rg.found, rg.track, rg.album);
-		}
-
-		mUiHandler.sendEmptyMessage(MSG_COMMIT_INFO);
-	}
-
-	/**
-	 * Save the hidden_controls preference to storage.
-	 */
-	private static final int MSG_SAVE_CONTROLS = 10;
-	/**
-	 * Call {@link #loadExtraInfo()}.
-	 */
-	private static final int MSG_LOAD_EXTRA_INFO = 11;
-	/**
-	 * Pass obj to mExtraInfo.setText()
-	 */
-	private static final int MSG_COMMIT_INFO = 12;
-	/**
-	 * Calls {@link #updateQueuePosition()}.
-	 */
-	private static final int MSG_UPDATE_POSITION = 13;
-	/**
-	 * Check if passed song is a favorite
-	 */
 	private static final int MSG_LOAD_FAVOURITE_INFO = 14;
-	/**
-	 * Updates the favorites state
-	 */
 	private static final int MSG_COMMIT_FAVOURITE_INFO = 15;
 
 	@Override
 	public boolean handleMessage(Message message)
 	{
 		switch (message.what) {
-		case MSG_SAVE_CONTROLS: {
-			SharedPreferences.Editor editor = SharedPrefHelper.getSettings(this).edit();
-			editor.putBoolean(PrefKeys.VISIBLE_CONTROLS, mControlsVisible);
-			editor.putBoolean(PrefKeys.VISIBLE_EXTRA_INFO, mExtraInfoVisible);
-			editor.apply();
-			break;
-		}
-		case MSG_LOAD_EXTRA_INFO:
-			loadExtraInfo();
-			break;
-		case MSG_COMMIT_INFO: {
-			mGenreView.setText(mGenre);
-			mTrackView.setText(mTrack);
-			mYearView.setText(mYear);
-			mComposerView.setText(mComposer);
-			mPathView.setText(mPath);
-			mFormatView.setText(mFormat);
-			mReplayGainView.setText(mReplayGain);
-			break;
-		}
-		case MSG_UPDATE_POSITION:
-			updateQueuePosition();
-			break;
 		case MSG_NOTIFY_PLAYLIST_CHANGED: // triggers a fav-refresh
 		case MSG_LOAD_FAVOURITE_INFO:
 			if (mCurrentSong != null) {
 				boolean found = Playlist.isInPlaylist(this, Playlist.getFavoritesId(this, false), mCurrentSong);
 				mUiHandler.sendMessage(mUiHandler.obtainMessage(MSG_COMMIT_FAVOURITE_INFO, found));
+			} else {
+				mUiHandler.sendMessage(mUiHandler.obtainMessage(MSG_COMMIT_FAVOURITE_INFO, false));
 			}
 			break;
 		case MSG_COMMIT_FAVOURITE_INFO:
-			if (mFavorites != null) {
-				boolean found = (boolean)message.obj;
-				mFavorites.setIcon(found ? R.drawable.btn_rating_star_on_mtrl_alpha: R.drawable.btn_rating_star_off_mtrl_alpha);
-				mFavorites.setTitle(found ? R.string.remove_from_favorites : R.string.add_to_favorites);
-			}
+			updateFavoriteState((Boolean) message.obj);
 			break;
 		case MSG_AIO_TICK:
 			updateLyricsTick();
+			break;
+		case MSG_PREVIEW_TICK:
+			updateLyricsPreviewTick();
 			break;
 		default:
 			return super.handleMessage(message);
@@ -712,15 +1165,21 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		return true;
 	}
 
+	private void toggleFavorite() {
+		if (mCurrentSong == null) return;
+		long playlistId = Playlist.getFavoritesId(this, true);
+		PlaylistTask playlistTask = new PlaylistTask(playlistId, getString(R.string.playlist_favorites));
+		playlistTask.audioIds = new ArrayList<Long>();
+		playlistTask.audioIds.add(mCurrentSong.id);
+		int action = Playlist.isInPlaylist(this, playlistId, mCurrentSong) ? MSG_REMOVE_FROM_PLAYLIST : MSG_ADD_TO_PLAYLIST;
+		mHandler.sendMessage(mHandler.obtainMessage(action, playlistTask));
+	}
+
 	@Override
 	protected void performAction(Action action) {
 		switch (action) {
-			case ToggleControls:
-				setControlsVisible(!mControlsVisible);
-				mHandler.sendEmptyMessage(MSG_SAVE_CONTROLS);
-				break;
 			case ShowQueue:
-				mSlidingView.expandSlide();
+				openQueueSheet();
 				break;
 			default:
 				super.performAction(action);
@@ -738,14 +1197,22 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			} else {
 				performAction(mCoverPressAction);
 			}
+		} else if (view.getId() == R.id.aio_overflow) {
+			showOverflowMenu();
+		} else if (view.getId() == R.id.aio_favorite) {
+			toggleFavorite();
+		} else if (view.getId() == R.id.aio_lyrics_preview) {
+			showLyricsPanel();
+		} else if (view.getId() == R.id.aio_up_next_row || view.getId() == R.id.aio_queue_chevron) {
+			openQueueSheet();
+		} else if (view.getId() == R.id.aio_queue_scrim || view.getId() == R.id.aio_queue_close) {
+			closeQueueSheet();
 		} else if (view.getId() == R.id.aio_np_back_thumb) {
 			hideLyricsPanel();
 		} else if (view.getId() == R.id.aio_np_search || view.getId() == R.id.aio_np_fetch) {
 			if (mCurrentSong != null) {
 				AioTools.openLyrics(this, mCurrentSong, true);
 			}
-		} else if (view.getId() == R.id.info_table) {
-			openLibrary(mCurrentSong, MediaUtils.TYPE_ALBUM);
 		} else {
 			super.onClick(view);
 		}
@@ -758,10 +1225,6 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		case R.id.cover_view:
 			performAction(mCoverLongPressAction);
 			break;
-		case R.id.info_table:
-			setExtraInfoVisible(!mExtraInfoVisible);
-			mHandler.sendEmptyMessage(MSG_SAVE_CONTROLS);
-			break;
 		default:
 			return false;
 		}
@@ -769,22 +1232,8 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		return true;
 	}
 
-	@Override
-	public void onSlideExpansionChanged(int expansion) {
-		super.onSlideExpansionChanged(expansion);
-
-		setControlsVisible(true);
-		if (expansion != SlidingView.EXPANSION_PARTIAL) {
-			setExtraInfoVisible(false);
-		} else {
-			SharedPreferences settings = SharedPrefHelper.getSettings(this);
-			setExtraInfoVisible(settings.getBoolean(PrefKeys.VISIBLE_EXTRA_INFO, PrefDefaults.VISIBLE_EXTRA_INFO));
-		}
-	}
-
-
 	// ------------------------------------------------------------------
-	// Built-in synced lyrics panel (tap album art to flip)
+	// Built-in synced lyrics panel (tap album art / preview to flip)
 	// ------------------------------------------------------------------
 
 	private void toggleLyricsPanel() {
@@ -849,7 +1298,8 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 				mUiHandler.post(new Runnable() {
 					@Override
 					public void run() {
-						if (mCurrentSong != null && !path.equals(mCurrentSong.path)) return;
+						if (isFinishing() || isDestroyed()) return;
+						if (mCurrentSong == null || mCurrentSong.path == null || !path.equals(mCurrentSong.path)) return;
 						mAioNpTitle.setText(wantedTitle == null ? "" : wantedTitle);
 						applyNowPlayingLyrics(doc, label, thumb);
 					}
@@ -935,17 +1385,24 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	@Override
 	public void onResume() {
 		super.onResume();
+		if (ThemeMode.getMode(this) != mAppliedThemeMode) {
+			recreate();
+			return;
+		}
 		if (mAioLyricsVisible && mAioController != null) {
 			mAioController.setStyle(AioPrefs.lyricsTextSizeSp(this), AioPrefs.lyricsAutoScroll(this));
 			mUiHandler.removeMessages(MSG_AIO_TICK);
 			mUiHandler.sendEmptyMessage(MSG_AIO_TICK);
 		}
+		schedulePreviewTick();
+		updateUpNext();
 	}
 
 	@Override
 	public void onPause() {
 		super.onPause();
 		mUiHandler.removeMessages(MSG_AIO_TICK);
+		mUiHandler.removeMessages(MSG_PREVIEW_TICK);
 	}
 
 	@Override
@@ -953,5 +1410,4 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		super.onDestroy();
 		mAioExec.shutdownNow();
 	}
-
 }

@@ -32,10 +32,12 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
@@ -54,6 +56,9 @@ import android.widget.TextView;
 import android.widget.SearchView;
 import android.widget.Toast;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.viewpager.widget.ViewPager;
 
 import java.io.File;
@@ -125,6 +130,17 @@ public class LibraryActivity
 		  SongTimeline.MODE_PLAY_ID_FIRST, SongTimeline.MODE_ENQUEUE_ID_FIRST,
 		  -1, -1, -1, SongTimeline.MODE_ENQUEUE_AS_NEXT };
 
+	/**
+	 * Extra: launch the library as a bottom-sheet drawer floating over Now Playing.
+	 */
+	public static final String EXTRA_SHEET = "aio_sheet";
+	/**
+	 * Extra: media type (MediaUtils.TYPE_*) of the tab to open in the drawer.
+	 */
+	public static final String EXTRA_SHEET_TAB = "aio_sheet_tab";
+
+	private boolean mSheetMode;
+
 	public ViewPager mViewPager;
 
 	private BottomBarControls mBottomBarControls;
@@ -157,14 +173,25 @@ public class LibraryActivity
 	@Override
 	public void onCreate(Bundle state)
 	{
+		mSheetMode = getIntent() != null && getIntent().getBooleanExtra(EXTRA_SHEET, false);
 		ThemeHelper.setTheme(this, R.style.Library);
+		if (mSheetMode) {
+			getTheme().applyStyle(R.style.AioSheetWindow, true);
+		}
 		super.onCreate(state);
 
-		if (state == null) {
+		if (mSheetMode) {
+			ThemeMode.applyEdgeToEdge(this);
+		} else if (state == null) {
 			checkForLaunch(getIntent());
 		}
 
-		setContentView(R.layout.library_content);
+		if (mSheetMode) {
+			setContentView(R.layout.aio_library_sheet);
+			setupSheetWindow();
+		} else {
+			setContentView(R.layout.library_content);
+		}
 
 		mLimiterScroller = (HorizontalScrollView)findViewById(R.id.limiter_scroller);
 		mLimiterViews = (ViewGroup)findViewById(R.id.limiter_layout);
@@ -196,12 +223,112 @@ public class LibraryActivity
 			pager.setCurrentItem(page);
 		}
 
+		if (mSheetMode) {
+			int sheetTab = getIntent().getIntExtra(EXTRA_SHEET_TAB, -1);
+			if (sheetTab != -1) {
+				int pos = mPagerAdapter.getMediaTypePosition(sheetTab);
+				if (pos >= 0) {
+					pager.setCurrentItem(pos, false);
+				}
+			}
+		}
+
 		loadLimiterIntent(getIntent());
 		bindControlButtons();
 
-		if (state != null && state.getBoolean("launch_search")) {
+		if (mSheetMode) {
+			applySheetPalette();
+		}
+
+		boolean launchSearch = (state != null && state.getBoolean("launch_search"))
+			|| (getIntent() != null && getIntent().getBooleanExtra("launch_search", false));
+		if (launchSearch) {
 			mBottomBarControls.showSearch(true);
 		}
+	}
+
+	/**
+	 * Configures the translucent bottom-sheet window used by the drawer mode.
+	 */
+	private void setupSheetWindow() {
+		final ViewGroup root = (ViewGroup) findViewById(R.id.aio_sheet_root);
+		final View card = findViewById(R.id.aio_sheet_card);
+		View scrim = findViewById(R.id.aio_sheet_scrim);
+		scrim.setOnClickListener(this);
+		ThemeMode.applySystemBars(this);
+		final int extraTop = dp(44);
+		ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+			Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+			Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+			int bottom = Math.max(bars.bottom, ime.bottom);
+			ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) card.getLayoutParams();
+			int newTop = bars.top + extraTop;
+			if (lp.topMargin != newTop) {
+				lp.topMargin = newTop;
+				card.setLayoutParams(lp);
+			}
+			card.setPadding(bars.left, 0, bars.right, bottom);
+			return insets;
+		});
+		ViewCompat.requestApplyInsets(root);
+	}
+
+	/**
+	 * Applies the four-mode theme palette to the drawer chrome.
+	 */
+	private void applySheetPalette() {
+		final int drawer = ThemeMode.drawerBackground(this);
+		final int primary = ThemeMode.textPrimary(this);
+		final int secondary = ThemeMode.textSecondary(this);
+		final int divider = ThemeMode.divider(this);
+		View card = findViewById(R.id.aio_sheet_card);
+		if (card != null) {
+			GradientDrawable bg = new GradientDrawable();
+			bg.setColor(drawer);
+			float r = dp(22);
+			bg.setCornerRadii(new float[] { r, r, r, r, 0, 0, 0, 0 });
+			card.setBackground(bg);
+		}
+		View handle = findViewById(R.id.aio_sheet_handle);
+		if (handle != null) handle.setBackgroundColor(divider);
+		View dividerView = findViewById(R.id.aio_sheet_divider);
+		if (dividerView != null) dividerView.setBackgroundColor(divider);
+		if (mVanillaTabLayout != null) {
+			mVanillaTabLayout.setBackgroundColor(drawer);
+			applyTabPalette(primary, secondary);
+		}
+		if (mBottomBarControls != null) {
+			mBottomBarControls.applyPalette(primary, secondary, drawer);
+		}
+	}
+
+	private void applyTabPalette(int primary, int secondary) {
+		if (mVanillaTabLayout == null) return;
+		ColorStateList csl = new ColorStateList(
+			new int[][] { { android.R.attr.state_selected }, { } },
+			new int[] { ThemeMode.ACCENT, ThemeMode.alpha(secondary, 190) });
+		View strip = mVanillaTabLayout.getChildAt(0);
+		if (strip instanceof ViewGroup) {
+			ViewGroup group = (ViewGroup) strip;
+			for (int i = 0; i < group.getChildCount(); i++) {
+				View child = group.getChildAt(i);
+				if (child instanceof TextView) {
+					((TextView) child).setTextColor(csl);
+				}
+			}
+		}
+		mVanillaTabLayout.setSelectedIndicatorColors(ThemeMode.ACCENT);
+	}
+
+	private int dp(int value) {
+		return Math.round(value * getResources().getDisplayMetrics().density);
+	}
+
+	/**
+	 * Collapse the bottom-sheet drawer back to Now Playing.
+	 */
+	private void dismissSheet() {
+		finish();
 	}
 
 	@Override
@@ -211,6 +338,9 @@ public class LibraryActivity
 
 		loadPreferences();
 		loadTabOrder();
+		if (mSheetMode) {
+			applySheetPalette();
+		}
 		updateHeaders();
 	}
 
@@ -449,7 +579,11 @@ public class LibraryActivity
 	 */
 	public void openPlaybackActivity()
 	{
-		if (mSlidingView.isShrinkable())
+		if (mSheetMode) {
+			dismissSheet();
+			return;
+		}
+		if (mSlidingView != null && mSlidingView.isShrinkable())
 			mSlidingView.hideSlideDelayed();
 		startActivity(new Intent(this, FullPlaybackActivity.class));
 	}
@@ -479,6 +613,10 @@ public class LibraryActivity
 				action = (mState & PlaybackService.FLAG_PLAYING) == 0 ? ACTION_PLAY : ACTION_ENQUEUE;
 			}
 			pickSongs(rowData, action);
+			if (mSheetMode && (action == ACTION_PLAY || action == ACTION_PLAY_ALL)) {
+				// Selecting a track plays it right away and collapses the drawer.
+				dismissSheet();
+			}
 		}
 	}
 
@@ -583,7 +721,9 @@ public class LibraryActivity
 	@Override
 	public void onClick(View view)
 	{
-		if (view == mBottomBarControls) {
+		if (mSheetMode && view.getId() == R.id.aio_sheet_scrim) {
+			dismissSheet();
+		} else if (view == mBottomBarControls) {
 			openPlaybackActivity();
 		} else if (view.getTag() != null) {
 			// a limiter view was clicked
@@ -760,9 +900,11 @@ public class LibraryActivity
 			break;
 		case CTX_MENU_PLAY:
 			pickSongs(intent, ACTION_PLAY);
+			if (mSheetMode) dismissSheet();
 			break;
 		case CTX_MENU_PLAY_ALL:
 			pickSongs(intent, ACTION_PLAY_ALL);
+			if (mSheetMode) dismissSheet();
 			break;
 		case CTX_MENU_ENQUEUE_ALL:
 			pickSongs(intent, ACTION_ENQUEUE_ALL);

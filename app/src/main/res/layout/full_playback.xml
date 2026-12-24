@@ -1,66 +1,516 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-Copyright (C) 2010, 2011 Christopher Eby <kreed@kreed.org>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+  Redesigned single-page Now Playing layout (Music 1.4.0).
+  Palette colours are applied at runtime by FullPlaybackActivity from ThemeMode
+  so Light / Dark / AMOLED / Follow-system all look right.
 -->
-<merge xmlns:android="http://schemas.android.com/apk/res/android"
-       xmlns:vanilla="http://schemas.android.com/apk/res-auto" >
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@+id/aio_np_root"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent">
 
-  <FrameLayout
-	  android:id="@+id/aio_cover_area"
-	  android:layout_width="fill_parent"
-	  android:layout_height="fill_parent"
-	  android:layout_marginBottom="@dimen/full_playback_controls_height">
-		<ch.blinkenlights.android.vanilla.CoverView
-			android:id="@+id/cover_view"
-			android:layout_height="fill_parent"
-			android:layout_width="fill_parent" />
-		<include layout="@layout/aio_now_playing_lyrics" />
-	  </FrameLayout>
+	<LinearLayout
+		android:id="@+id/aio_np_content"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:orientation="vertical">
 
-	<ch.blinkenlights.android.vanilla.SlidingView
-		android:id="@+id/sliding_view"
-		android:layout_height="fill_parent"
-		android:layout_width="fill_parent"
-		android:layout_gravity="bottom|left"
-		android:layout_marginTop="0dip"
-		android:orientation="horizontal"
-		vanilla:slider_handle_id="@+id/queue_slider">
-			<LinearLayout
+		<View
+			android:id="@+id/aio_status_spacer"
+			android:layout_width="match_parent"
+			android:layout_height="0dp" />
+
+		<!-- Minimal top bar: centered title + overflow -->
+		<FrameLayout
+			android:id="@+id/aio_top_bar"
+			android:layout_width="match_parent"
+			android:layout_height="52dp"
+			android:paddingStart="8dp"
+			android:paddingEnd="4dp">
+
+			<TextView
+				android:id="@+id/aio_top_title"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center"
+				android:ellipsize="end"
+				android:singleLine="true"
+				android:text="@string/aio_now_playing_title"
+				android:textSize="18sp"
+				android:textStyle="bold" />
+
+			<ImageButton
+				android:id="@+id/aio_overflow"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:layout_gravity="end|center_vertical"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/aio_menu_more"
+				android:scaleType="fitCenter"
+				android:src="@drawable/aio_ic_more_vert" />
+		</FrameLayout>
+
+		<!-- Large centered rounded-corner square album art -->
+		<ch.blinkenlights.android.vanilla.SquareFrameLayout
+			android:id="@+id/aio_cover_wrap"
+			android:layout_width="match_parent"
+			android:layout_height="0dp"
+			android:layout_marginStart="26dp"
+			android:layout_marginTop="4dp"
+			android:layout_marginEnd="26dp"
+			android:layout_marginBottom="6dp"
+			android:layout_weight="1">
+
+			<ch.blinkenlights.android.vanilla.CoverView
+				android:id="@+id/cover_view"
+				android:layout_width="match_parent"
+				android:layout_height="match_parent"
+				android:layout_gravity="center"
+				android:background="@drawable/aio_cover_round"
+				android:clipToOutline="true" />
+		</ch.blinkenlights.android.vanilla.SquareFrameLayout>
+
+		<TextView
+			android:id="@+id/title"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:ellipsize="end"
+			android:gravity="center"
+			android:maxLines="1"
+			android:paddingStart="22dp"
+			android:paddingEnd="22dp"
+			android:textSize="22sp"
+			android:textStyle="bold" />
+
+		<TextView
+			android:id="@+id/aio_subtitle"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="2dp"
+			android:ellipsize="end"
+			android:gravity="center"
+			android:maxLines="1"
+			android:paddingStart="24dp"
+			android:paddingEnd="24dp"
+			android:textSize="14sp" />
+
+		<!-- Sleek teal seek bar + left/right timestamps -->
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="10dp"
+			android:orientation="vertical"
+			android:paddingStart="22dp"
+			android:paddingEnd="22dp">
+
+			<SeekBar
+				android:id="@+id/seek_bar"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:background="?overlay_background_color"
-				android:elevation="2dp"
-				android:layout_marginBottom="20dip"
-				android:paddingBottom="20dip"
-				android:orientation="vertical">
-					<include layout="@layout/seek_bar" />
-					<include layout="@layout/controls" android:id="@+id/queue_slider" />
+				android:paddingStart="2dp"
+				android:paddingTop="6dp"
+				android:paddingEnd="2dp"
+				android:paddingBottom="6dp"
+				android:progressDrawable="@drawable/aio_seek_progress"
+				android:splitTrack="false"
+				android:thumb="@drawable/aio_seek_thumb" />
+
+			<RelativeLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content">
+
+				<TextView
+					android:id="@+id/elapsed"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_alignParentStart="true"
+					android:textSize="12sp" />
+
+				<TextView
+					android:id="@+id/duration"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_alignParentEnd="true"
+					android:textSize="12sp" />
+			</RelativeLayout>
+		</LinearLayout>
+
+		<!-- Five-button playback controls row -->
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="8dp"
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingStart="16dp"
+			android:paddingEnd="16dp">
+
+			<ImageButton
+				android:id="@+id/end_action"
+				android:layout_width="0dp"
+				android:layout_height="46dp"
+				android:layout_weight="1"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/cycle_repeat_mode"
+				android:scaleType="fitCenter"
+				android:src="@drawable/repeat_inactive" />
+
+			<ImageButton
+				android:id="@+id/previous"
+				android:layout_width="0dp"
+				android:layout_height="46dp"
+				android:layout_weight="1"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/previous_song"
+				android:scaleType="fitCenter"
+				android:src="@drawable/previous" />
+
+			<ImageButton
+				android:id="@+id/play_pause"
+				android:layout_width="64dp"
+				android:layout_height="64dp"
+				android:background="@drawable/aio_play_circle"
+				android:contentDescription="@string/play_pause"
+				android:padding="17dp"
+				android:scaleType="fitCenter"
+				android:src="@drawable/play" />
+
+			<ImageButton
+				android:id="@+id/next"
+				android:layout_width="0dp"
+				android:layout_height="46dp"
+				android:layout_weight="1"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/next_song"
+				android:scaleType="fitCenter"
+				android:src="@drawable/next" />
+
+			<ImageButton
+				android:id="@+id/aio_favorite"
+				android:layout_width="0dp"
+				android:layout_height="46dp"
+				android:layout_weight="1"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/add_to_favorites"
+				android:scaleType="fitCenter"
+				android:src="@drawable/aio_ic_heart_outline" />
+		</LinearLayout>
+
+		<!-- Live scrolling synced lyrics preview (3 lines) -->
+		<LinearLayout
+			android:id="@+id/aio_lyrics_preview"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="26dp"
+			android:layout_marginTop="10dp"
+			android:layout_marginEnd="26dp"
+			android:background="@drawable/aio_lyrics_card"
+			android:clickable="true"
+			android:focusable="true"
+			android:gravity="center_horizontal"
+			android:orientation="vertical"
+			android:paddingStart="14dp"
+			android:paddingTop="10dp"
+			android:paddingEnd="14dp"
+			android:paddingBottom="10dp"
+			android:visibility="gone">
+
+			<TextView
+				android:id="@+id/aio_lp_prev"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:ellipsize="end"
+				android:gravity="center"
+				android:maxLines="1"
+				android:textSize="13sp" />
+
+			<TextView
+				android:id="@+id/aio_lp_current"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="2dp"
+				android:layout_marginBottom="2dp"
+				android:ellipsize="end"
+				android:gravity="center"
+				android:maxLines="1"
+				android:textSize="16sp"
+				android:textStyle="bold" />
+
+			<TextView
+				android:id="@+id/aio_lp_next"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:ellipsize="end"
+				android:gravity="center"
+				android:maxLines="1"
+				android:textSize="13sp" />
+		</LinearLayout>
+
+		<!-- Subtle up-next line + down-chevron queue button -->
+		<LinearLayout
+			android:id="@+id/aio_up_next_row"
+			android:layout_width="match_parent"
+			android:layout_height="44dp"
+			android:layout_marginStart="20dp"
+			android:layout_marginTop="2dp"
+			android:layout_marginEnd="10dp"
+			android:background="?android:attr/selectableItemBackground"
+			android:clickable="true"
+			android:focusable="true"
+			android:gravity="center_vertical"
+			android:orientation="horizontal">
+
+			<TextView
+				android:id="@+id/aio_up_next"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:ellipsize="end"
+				android:gravity="center"
+				android:maxLines="1"
+				android:text="@string/aio_up_next_none"
+				android:textSize="13sp" />
+
+			<ImageButton
+				android:id="@+id/aio_queue_chevron"
+				android:layout_width="40dp"
+				android:layout_height="40dp"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/show_queue"
+				android:scaleType="fitCenter"
+				android:src="@drawable/aio_ic_chevron_down" />
+		</LinearLayout>
+
+		<!-- Minimalist five-icon bottom navigation bar -->
+		<LinearLayout
+			android:id="@+id/aio_bottom_nav_container"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:elevation="8dp"
+			android:orientation="vertical">
+
+			<View
+				android:id="@+id/aio_nav_divider"
+				android:layout_width="match_parent"
+				android:layout_height="1dp" />
+
+			<LinearLayout
+				android:id="@+id/aio_bottom_nav"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="horizontal"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<LinearLayout
+					android:id="@+id/nav_home"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:background="?android:attr/selectableItemBackgroundBorderless"
+					android:clickable="true"
+					android:focusable="true"
+					android:gravity="center"
+					android:orientation="vertical"
+					android:paddingTop="3dp"
+					android:paddingBottom="1dp">
+
+					<ImageView
+						android:id="@+id/nav_home_icon"
+						android:layout_width="24dp"
+						android:layout_height="24dp"
+						android:src="@drawable/aio_ic_home" />
+
+					<TextView
+						android:id="@+id/nav_home_label"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginTop="2dp"
+						android:text="@string/aio_nav_home"
+						android:textSize="10sp" />
+				</LinearLayout>
+
+				<LinearLayout
+					android:id="@+id/nav_songs"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:background="?android:attr/selectableItemBackgroundBorderless"
+					android:clickable="true"
+					android:focusable="true"
+					android:gravity="center"
+					android:orientation="vertical"
+					android:paddingTop="3dp"
+					android:paddingBottom="1dp">
+
+					<ImageView
+						android:id="@+id/nav_songs_icon"
+						android:layout_width="24dp"
+						android:layout_height="24dp"
+						android:src="@drawable/aio_ic_songs" />
+
+					<TextView
+						android:id="@+id/nav_songs_label"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginTop="2dp"
+						android:text="@string/songs"
+						android:textSize="10sp" />
+				</LinearLayout>
+
+				<LinearLayout
+					android:id="@+id/nav_albums"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:background="?android:attr/selectableItemBackgroundBorderless"
+					android:clickable="true"
+					android:focusable="true"
+					android:gravity="center"
+					android:orientation="vertical"
+					android:paddingTop="3dp"
+					android:paddingBottom="1dp">
+
+					<ImageView
+						android:id="@+id/nav_albums_icon"
+						android:layout_width="24dp"
+						android:layout_height="24dp"
+						android:src="@drawable/aio_ic_albums" />
+
+					<TextView
+						android:id="@+id/nav_albums_label"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginTop="2dp"
+						android:text="@string/albums"
+						android:textSize="10sp" />
+				</LinearLayout>
+
+				<LinearLayout
+					android:id="@+id/nav_artists"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:background="?android:attr/selectableItemBackgroundBorderless"
+					android:clickable="true"
+					android:focusable="true"
+					android:gravity="center"
+					android:orientation="vertical"
+					android:paddingTop="3dp"
+					android:paddingBottom="1dp">
+
+					<ImageView
+						android:id="@+id/nav_artists_icon"
+						android:layout_width="24dp"
+						android:layout_height="24dp"
+						android:src="@drawable/aio_ic_artists" />
+
+					<TextView
+						android:id="@+id/nav_artists_label"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginTop="2dp"
+						android:text="@string/artists"
+						android:textSize="10sp" />
+				</LinearLayout>
+
+				<LinearLayout
+					android:id="@+id/nav_playlists"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:background="?android:attr/selectableItemBackgroundBorderless"
+					android:clickable="true"
+					android:focusable="true"
+					android:gravity="center"
+					android:orientation="vertical"
+					android:paddingTop="3dp"
+					android:paddingBottom="1dp">
+
+					<ImageView
+						android:id="@+id/nav_playlists_icon"
+						android:layout_width="24dp"
+						android:layout_height="24dp"
+						android:src="@drawable/aio_ic_playlists" />
+
+					<TextView
+						android:id="@+id/nav_playlists_label"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginTop="2dp"
+						android:text="@string/playlists"
+						android:textSize="10sp" />
+				</LinearLayout>
+			</LinearLayout>
+		</LinearLayout>
+	</LinearLayout>
+
+	<!-- Full-screen synced lyrics view (tap album art or the preview card) -->
+	<include layout="@layout/aio_now_playing_lyrics" />
+
+	<!-- Playback queue bottom sheet -->
+	<FrameLayout
+		android:id="@+id/aio_queue_overlay"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:visibility="gone">
+
+		<View
+			android:id="@+id/aio_queue_scrim"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:background="#99000000"
+			android:clickable="true"
+			android:focusable="true" />
+
+		<LinearLayout
+			android:id="@+id/aio_queue_card"
+			android:layout_width="match_parent"
+			android:layout_height="420dp"
+			android:layout_gravity="bottom"
+			android:background="@drawable/aio_sheet_bg"
+			android:elevation="16dp"
+			android:orientation="vertical">
+
+			<LinearLayout
+				android:layout_width="match_parent"
+				android:layout_height="52dp"
+				android:gravity="center_vertical"
+				android:orientation="horizontal"
+				android:paddingStart="18dp"
+				android:paddingEnd="6dp">
+
+				<TextView
+					android:id="@+id/aio_queue_title"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:ellipsize="end"
+					android:maxLines="1"
+					android:text="@string/aio_queue_title"
+					android:textSize="16sp"
+					android:textStyle="bold" />
+
+				<ImageButton
+					android:id="@+id/aio_queue_close"
+					android:layout_width="44dp"
+					android:layout_height="44dp"
+					android:background="?android:attr/selectableItemBackgroundBorderless"
+					android:contentDescription="@string/aio_close"
+					android:scaleType="fitCenter"
+					android:src="@drawable/aio_ic_close" />
 			</LinearLayout>
 
+			<View
+				android:id="@+id/aio_queue_divider"
+				android:layout_width="match_parent"
+				android:layout_height="1dp" />
 
-			<fragment class="ch.blinkenlights.android.vanilla.ShowQueueFragment"
-				android:id="@+id/queue"
-				android:layout_width="fill_parent"
-				android:layout_height="fill_parent" />
-	</ch.blinkenlights.android.vanilla.SlidingView>
-
-
-</merge>
+			<FrameLayout
+				android:id="@+id/aio_queue_container"
+				android:layout_width="match_parent"
+				android:layout_height="0dp"
+				android:layout_weight="1" />
+		</LinearLayout>
+	</FrameLayout>
+</FrameLayout>

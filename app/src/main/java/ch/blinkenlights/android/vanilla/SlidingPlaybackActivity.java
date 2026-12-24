@@ -41,15 +41,15 @@ public class SlidingPlaybackActivity extends PlaybackActivity
 	/**
 	 * SeekBar widget
 	 */
-	private SeekBar mSeekBar;
+	protected SeekBar mSeekBar;
 	/**
 	 * TextView indicating the elapsed playback time
 	 */
-	private TextView mElapsedView;
+	protected TextView mElapsedView;
 	/**
 	 * TextView indicating the total duration of the song
 	 */
-	private TextView mDurationView;
+	protected TextView mDurationView;
 	/**
 	 * Current song duration in milliseconds.
 	 */
@@ -76,12 +76,16 @@ public class SlidingPlaybackActivity extends PlaybackActivity
 		super.bindControlButtons();
 
 		mSlidingView = (SlidingView)findViewById(R.id.sliding_view);
-		mSlidingView.setCallback(this);
+		if (mSlidingView != null) {
+			mSlidingView.setCallback(this);
+		}
 		mElapsedView = (TextView)findViewById(R.id.elapsed);
 		mDurationView = (TextView)findViewById(R.id.duration);
 		mSeekBar = (SeekBar)findViewById(R.id.seek_bar);
-		mSeekBar.setMax(1000);
-		mSeekBar.setOnSeekBarChangeListener(this);
+		if (mSeekBar != null) {
+			mSeekBar.setMax(1000);
+			mSeekBar.setOnSeekBarChangeListener(this);
+		}
 		setDuration(0);
 	}
 
@@ -137,10 +141,10 @@ public class SlidingPlaybackActivity extends PlaybackActivity
 	public boolean onOptionsItemSelected(MenuItem item) {
 		switch (item.getItemId()) {
 		case MENU_SHOW_QUEUE:
-			mSlidingView.expandSlide();
+			if (mSlidingView != null) mSlidingView.expandSlide();
 			break;
 		case MENU_HIDE_QUEUE:
-			mSlidingView.hideSlide();
+			if (mSlidingView != null) mSlidingView.hideSlide();
 			break;
 		case MENU_SAVE_QUEUE:
 			PlaylistDialog dialog = PlaylistDialog.newInstance(this, null, null);
@@ -245,7 +249,8 @@ public class SlidingPlaybackActivity extends PlaybackActivity
 	 */
 	private void setDuration(long duration) {
 		mDuration = duration;
-		mDurationView.setText(DateUtils.formatElapsedTime(mTimeBuilder, duration / 1000));
+		if (mDurationView != null)
+			mDurationView.setText(DateUtils.formatElapsedTime(mTimeBuilder, duration / 1000));
 	}
 
 	/**
@@ -254,12 +259,13 @@ public class SlidingPlaybackActivity extends PlaybackActivity
 	private void updateElapsedTime() {
 		long position = PlaybackService.hasInstance() ? PlaybackService.get(this).getPosition() : 0;
 
-		if (!mSeekBarTracking) {
+		if (!mSeekBarTracking && mSeekBar != null) {
 			long duration = mDuration;
 			mSeekBar.setProgress(duration == 0 ? 0 : (int)(1000 * position / duration));
 		}
 
-		mElapsedView.setText(DateUtils.formatElapsedTime(mTimeBuilder, position / 1000));
+		if (mElapsedView != null)
+			mElapsedView.setText(DateUtils.formatElapsedTime(mTimeBuilder, position / 1000));
 
 		if (!mPaused && (mState & PlaybackService.FLAG_PLAYING) != 0) {
 			// Try to update right after the duration increases by one second
@@ -272,7 +278,8 @@ public class SlidingPlaybackActivity extends PlaybackActivity
 	@Override
 	public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
 		if (fromUser) {
-			mElapsedView.setText(DateUtils.formatElapsedTime(mTimeBuilder, progress * mDuration / 1000000));
+			if (mElapsedView != null)
+				mElapsedView.setText(DateUtils.formatElapsedTime(mTimeBuilder, progress * mDuration / 1000000));
 			mUiHandler.removeMessages(MSG_UPDATE_PROGRESS);
 			mUiHandler.removeMessages(MSG_SEEK_TO_PROGRESS);
 			mUiHandler.sendMessageDelayed(mUiHandler.obtainMessage(MSG_SEEK_TO_PROGRESS, progress, 0), 150);

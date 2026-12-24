@@ -20,6 +20,41 @@
 	<string name="aio_headphone_summary">Start playback when wired headphones are plugged in. Off by default; Android 12+ may block background starts.</string>
 	<string name="aio_about_summary">Tag editor, lyrics (LRCLIB), cover art (Cover Art Archive), metadata (AcoustID / MusicBrainz) and headphone detector merged from the Vanilla Music plugins (GPLv3). Built for arm64-v8a only.</string>
 	<string name="aio_theme_system">Follow system (light/dark)</string>
+
+	<!-- Redesigned Now Playing / drawer / theme mode -->
+	<string name="aio_now_playing_title">Now Playing</string>
+	<string name="aio_nav_home">Home</string>
+	<string name="aio_menu_more">More options</string>
+	<string name="aio_up_next">Up next • %1$s</string>
+	<string name="aio_up_next_none">End of queue</string>
+	<string name="aio_queue_title">Playback queue</string>
+	<string name="aio_lyrics_preview_plain">Lyrics available • Tap to view</string>
+	<string name="aio_theme_mode_title">Theme</string>
+	<string name="aio_theme_mode_system">Follow system</string>
+	<string name="aio_theme_mode_light">Light</string>
+	<string name="aio_theme_mode_dark">Dark</string>
+	<string name="aio_theme_mode_amoled">AMOLED (pure black)</string>
+	<string name="aio_theme_mode_label">Theme: %1$s</string>
+	<string name="aio_theme_selected">Selected</string>
+	<string name="aio_theme_other">Other themes</string>
+	<string name="aio_menu_files">Files / folders</string>
+	<string name="aio_menu_library">Library</string>
+	<string name="aio_menu_search_library">Search library</string>
+	<string name="aio_menu_queue">Playback queue</string>
+	<string name="aio_menu_repeat">Repeat mode: %1$s</string>
+	<string name="aio_menu_shuffle">Shuffle mode: %1$s</string>
+	<string name="aio_menu_theme">Theme: %1$s</string>
+	<string name="aio_theme_dialog_title">Theme</string>
+	<string name="aio_shuffle_dialog_title">Shuffle mode</string>
+	<string name="aio_repeat_dialog_title">Repeat mode</string>
+	<string name="aio_section_queue">Queue</string>
+	<string name="aio_section_enqueue">Enqueue</string>
+	<string name="aio_section_more">More from…</string>
+	<string name="aio_section_tools">Track tools</string>
+	<string name="aio_section_theme">Theme</string>
+	<string name="aio_section_other">Other</string>
+	<string name="aio_more_genre">More from genre</string>
+	<string name="aio_more_folder">More from folder</string>
 	<string-array name="aio_lyrics_size_entries">
 		<item>Small</item>
 		<item>Medium (default)</item>
