@@ -323,6 +323,11 @@ public final class PlaybackService extends Service
 
 	private Looper mLooper;
 	private Handler mHandler;
+	/**
+	 * Handler bound to the main thread, used to deliver timeline callbacks
+	 * (which touch views) whichever thread changed the timeline.
+	 */
+	private final Handler mMainHandler = new Handler(Looper.getMainLooper());
 	VanillaMediaPlayer mMediaPlayer;
 	VanillaMediaPlayer mPreparedMediaPlayer;
 	private boolean mMediaPlayerInitialized;
@@ -549,7 +554,7 @@ public final class PlaybackService extends Service
 			} else if (ACTION_TOGGLE_PLAYBACK_DELAYED.equals(action)) {
 				if (mHandler.hasMessages(MSG_CALL_GO, Integer.valueOf(0))) {
 					mHandler.removeMessages(MSG_CALL_GO, Integer.valueOf(0));
-					Intent launch = new Intent(this, LibraryActivity.class);
+					Intent launch = new Intent(this, FullPlaybackActivity.class);
 					launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 					launch.setAction(Intent.ACTION_MAIN);
 					startActivity(launch);
@@ -564,7 +569,7 @@ public final class PlaybackService extends Service
 			} else if (ACTION_NEXT_SONG_DELAYED.equals(action)) {
 				if (mHandler.hasMessages(MSG_CALL_GO, Integer.valueOf(1))) {
 					mHandler.removeMessages(MSG_CALL_GO, Integer.valueOf(1));
-					Intent launch = new Intent(this, LibraryActivity.class);
+					Intent launch = new Intent(this, FullPlaybackActivity.class);
 					launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 					launch.setAction(Intent.ACTION_MAIN);
 					startActivity(launch);
@@ -1941,10 +1946,27 @@ public final class PlaybackService extends Service
 		mHandler.removeMessages(MSG_GAPLESS_UPDATE);
 		mHandler.sendEmptyMessageDelayed(MSG_GAPLESS_UPDATE, 100);
 
-		ArrayList<TimelineCallback> list = sCallbacks;
-		for (int i = list.size(); --i != -1; )
-			list.get(i).onTimelineChanged();
-
+		// Timeline callbacks update views (e.g. the "Up next" line), so they
+		// have to run on the main thread. The timeline can be changed from
+		// background threads: the PlaybackService handler thread (queue
+		// updates, automatic song change) or the CoverView worker thread
+		// (swiping the album art for the next/previous song). Delivering the
+		// callbacks on those threads made the UI touch views off-thread and
+		// threw CalledFromWrongThreadException.
+		Runnable notifyCallbacks = new Runnable() {
+			@Override
+			public void run()
+			{
+				ArrayList<TimelineCallback> list = sCallbacks;
+				for (int i = list.size(); --i != -1; )
+					list.get(i).onTimelineChanged();
+			}
+		};
+		if (Looper.myLooper() == Looper.getMainLooper()) {
+			notifyCallbacks.run();
+		} else {
+			mMainHandler.post(notifyCallbacks);
+		}
 	}
 
 	@Override
@@ -2110,7 +2132,10 @@ public final class PlaybackService extends Service
 			Log.w("VanillaMusic", "Unknown value for notification_action. Defaulting to 0.");
 			// fall through
 		case NOT_ACTION_MAIN_ACTIVITY: {
-			Intent intent = new Intent(this, LibraryActivity.class);
+			// Now Playing (FullPlaybackActivity) is the app's main screen since
+			// 1.4.x, so "open main activity" must land there, not on the old
+			// full-screen LibraryActivity.
+			Intent intent = new Intent(this, FullPlaybackActivity.class);
 			intent.setAction(Intent.ACTION_MAIN);
 			return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
 		}

@@ -113,7 +113,7 @@ public class WidgetE extends AppWidgetProvider {
 		PendingIntent pendingIntent;
 		int flags = Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_TASK_ON_HOME;
 
-		intent = new Intent(context, LibraryActivity.class).setAction(Intent.ACTION_MAIN);
+		intent = new Intent(context, FullPlaybackActivity.class).setAction(Intent.ACTION_MAIN);
 		pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
 		views.setOnClickPendingIntent(R.id.title, pendingIntent);
 		views.setOnClickPendingIntent(R.id.artist, pendingIntent);

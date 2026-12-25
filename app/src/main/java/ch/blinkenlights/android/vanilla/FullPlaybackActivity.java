@@ -598,7 +598,14 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 
 	@Override
 	public void onTimelineChanged() {
-		updateUpNext();
+		// Timeline callbacks can arrive from a service/worker thread; the
+		// "Up next" label is a View and must be touched on the main thread.
+		runOnUiThread(new Runnable() {
+			@Override
+			public void run() {
+				updateUpNext();
+			}
+		});
 	}
 
 	private void updateUpNext() {
@@ -1238,6 +1245,23 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			intent.putExtra(LibraryActivity.EXTRA_SHEET_TAB, tab);
 		}
 		startActivity(intent);
+	}
+
+	@Override
+	public void onNewIntent(Intent intent) {
+		super.onNewIntent(intent);
+		setIntent(intent);
+		if (intent != null && Intent.ACTION_MAIN.equals(intent.getAction())) {
+			// Re-entered from the launcher icon, a widget or the notification:
+			// always land on a clean Now Playing screen.
+			if (mAioLyricsVisible) {
+				hideLyricsPanel();
+			}
+			closeQueueSheet();
+			// In case a LibraryActivity drawer was left open on top of this
+			// task, close it so Now Playing is what the user sees.
+			LibraryActivity.finishActiveSheet();
+		}
 	}
 
 	@Override

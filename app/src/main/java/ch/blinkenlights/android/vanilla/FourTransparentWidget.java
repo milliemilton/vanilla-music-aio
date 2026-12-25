@@ -130,14 +130,11 @@ public class FourTransparentWidget extends AppWidgetProvider {
 		Intent intent;
 		PendingIntent pendingIntent;
 
-		if (song != null) {
-			intent = new Intent(context, FullPlaybackActivity.class)
-				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-		} else {
-			intent = new Intent(context, LibraryActivity.class)
-				.setAction(Intent.ACTION_MAIN)
-				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-		}
+		// Tapping the widget always opens Now Playing (the app's main screen),
+		// whether or not a song is loaded yet.
+		intent = new Intent(context, FullPlaybackActivity.class)
+			.setAction(Intent.ACTION_MAIN)
+			.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 		pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
 		views.setOnClickPendingIntent(R.id.cover, pendingIntent);
 		views.setOnClickPendingIntent(R.id.text_layout, pendingIntent);

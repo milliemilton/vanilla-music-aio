@@ -144,6 +144,24 @@ public class LibraryActivity
 
 	private boolean mSheetMode;
 
+	/**
+	 * The drawer instance currently floating over Now Playing (if any), so that
+	 * returning to the app can always close it and land on Now Playing.
+	 */
+	private static java.lang.ref.WeakReference<LibraryActivity> sActiveSheet;
+
+	/**
+	 * Closes the bottom-sheet drawer if one is still open. Called when the app
+	 * is re-entered (launcher icon, widget, notification) so the user always
+	 * lands on Now Playing. Has no effect on the in-app drawer.
+	 */
+	public static void finishActiveSheet() {
+		LibraryActivity sheet = sActiveSheet == null ? null : sActiveSheet.get();
+		if (sheet != null && !sheet.isFinishing() && !sheet.isDestroyed()) {
+			sheet.finish();
+		}
+	}
+
 	public ViewPager mViewPager;
 
 	private BottomBarControls mBottomBarControls;
@@ -187,6 +205,9 @@ public class LibraryActivity
 	public void onCreate(Bundle state)
 	{
 		mSheetMode = getIntent() != null && getIntent().getBooleanExtra(EXTRA_SHEET, false);
+		if (mSheetMode) {
+			sActiveSheet = new java.lang.ref.WeakReference<LibraryActivity>(this);
+		}
 		ThemeHelper.setTheme(this, R.style.Library);
 		if (mSheetMode) {
 			getTheme().applyStyle(R.style.AioSheetWindow, true);
@@ -355,6 +376,9 @@ public class LibraryActivity
 	@Override
 	public void onDestroy()
 	{
+		if (sActiveSheet != null && sActiveSheet.get() == this) {
+			sActiveSheet = null;
+		}
 		try {
 			unregisterReceiver(mCoverReceiver);
 		} catch (Throwable ignored) {

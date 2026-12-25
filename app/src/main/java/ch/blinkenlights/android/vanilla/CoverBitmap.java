@@ -37,6 +37,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.util.TypedValue;
 
 /**
@@ -302,23 +303,49 @@ public final class CoverBitmap {
 	 * edge-to-edge (centre-crop, aspect ratio preserved, no transparent slack
 	 * margin). Used by the full-page Now Playing art where any border would
 	 * show up as a dark inner frame around the cover.
+	 *
+	 * The centre-crop and scale happen in a single draw pass straight into the
+	 * destination bitmap. (1.4.1 first built an intermediate bitmap scaled by
+	 * max(width/srcW, height/srcH); for non-square artwork that intermediate is
+	 * the view size times the aspect ratio, which can fail with
+	 * OutOfMemoryError or "Canvas: trying to draw too large bitmap".)
 	 */
 	private static Bitmap createFilledCoverBitmap(Bitmap source, int width, int height)
 	{
-		if (source == null || width < 1 || height < 1)
+		if (source == null || source.isRecycled() || width < 1 || height < 1)
 			return null;
 		final int srcW = source.getWidth();
 		final int srcH = source.getHeight();
 		if (srcW < 1 || srcH < 1)
 			return null;
-		final float scale = Math.max((float) width / srcW, (float) height / srcH);
-		final int scaledW = Math.max(1, Math.round(srcW * scale));
-		final int scaledH = Math.max(1, Math.round(srcH * scale));
-		Bitmap scaled = Bitmap.createScaledBitmap(source, scaledW, scaledH, true);
-		Bitmap dst = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-		Canvas canvas = new Canvas(dst);
-		canvas.drawBitmap(scaled, (width - scaledW) / 2f, (height - scaledH) / 2f, null);
-		return dst;
+
+		// Centre-crop the source to the destination's aspect ratio.
+		final float srcRatio = (float) srcW / (float) srcH;
+		final float dstRatio = (float) width / (float) height;
+		final int cropW;
+		final int cropH;
+		if (srcRatio > dstRatio) {
+			cropH = srcH;
+			cropW = Math.max(1, Math.min(srcW, Math.round(srcH * dstRatio)));
+		} else {
+			cropW = srcW;
+			cropH = Math.max(1, Math.min(srcH, Math.round(srcW / dstRatio)));
+		}
+		final int cropX = Math.max(0, (srcW - cropW) / 2);
+		final int cropY = Math.max(0, (srcH - cropH) / 2);
+
+		try {
+			Bitmap dst = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+			Canvas canvas = new Canvas(dst);
+			Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+			Rect src = new Rect(cropX, cropY, Math.min(srcW, cropX + cropW), Math.min(srcH, cropY + cropH));
+			RectF dstRect = new RectF(0f, 0f, width, height);
+			canvas.drawBitmap(source, src, dstRect, paint);
+			return dst;
+		} catch (OutOfMemoryError e) {
+			Log.w("VanillaMusic", "createFilledCoverBitmap: out of memory for " + width + "x" + height);
+			return null;
+		}
 	}
 
 	/**

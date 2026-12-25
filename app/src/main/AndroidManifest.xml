@@ -61,7 +61,8 @@ THE SOFTWARE.
 		<activity
 			android:name="FullPlaybackActivity"
 			android:exported="true"
-			android:launchMode="singleTask">
+			android:launchMode="singleTask"
+			android:clearTaskOnLaunch="true">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
@@ -71,7 +72,8 @@ THE SOFTWARE.
 			android:name="LibraryActivity"
 			android:theme="@style/Library"
 			android:exported="true"
-			android:launchMode="singleTask">
+			android:launchMode="singleTask"
+			android:finishOnTaskLaunch="true">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<action android:name="android.intent.action.MUSIC_PLAYER" />

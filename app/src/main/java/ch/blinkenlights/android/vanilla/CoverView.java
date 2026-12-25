@@ -241,14 +241,27 @@ public final class CoverView extends View implements Handler.Callback {
 	 * Returns a correctly sized cover bitmap for given song
 	 */
 	private Bitmap generateBitmap(Song song) {
+		final int width = getWidth();
+		final int height = getHeight();
+		if (width < 1 || height < 1)
+			return null;
+
 		int style = mCoverStyle;
-		Bitmap cover = song == null ? null : song.getLargeCover(mContext);
+		try {
+			Bitmap cover = song == null ? null : song.getLargeCover(mContext);
 
-		if (cover == null && style != CoverBitmap.STYLE_OVERLAPPING_BOX) {
-			cover = CoverBitmap.generateDefaultCover(mContext, getWidth(), getHeight());
+			if (cover == null && style != CoverBitmap.STYLE_OVERLAPPING_BOX) {
+				cover = CoverBitmap.generateDefaultCover(mContext, width, height);
+			}
+
+			return CoverBitmap.createBitmap(mContext, style, cover, song, width, height);
+		} catch (OutOfMemoryError | RuntimeException e) {
+			// One cover that cannot be built (huge embedded picture, view
+			// resized to zero mid-generation, ...) must never take the
+			// player down: leave the slot empty until the next query.
+			Log.w("VanillaMusicCover", "Failed to generate cover bitmap", e);
+			return null;
 		}
-
-		return CoverBitmap.createBitmap(mContext, style, cover, song, getWidth(), getHeight());
 	}
 
 
@@ -263,10 +276,23 @@ public final class CoverView extends View implements Handler.Callback {
 			case MSG_QUERY_SONGS:
 				querySongsInternal();
 				break;
-			case MSG_SHIFT_SONG:
-				DEBUG("Shifting to song: "+message.arg1);
-				mCallback.shiftCurrentSong(message.arg1);
+			case MSG_SHIFT_SONG: {
+				final int delta = message.arg1;
+				DEBUG("Shifting to song: " + delta);
+				// This handler runs on the cover worker looper, but
+				// shiftCurrentSong() belongs on the UI thread (it is also
+				// reached from a plain button click there). Running it on the
+				// worker thread delivered the timeline callbacks off the main
+				// thread and crashed the UI (CalledFromWrongThreadException).
+				mUiHandler.post(new Runnable() {
+					@Override
+					public void run() {
+						if (mCallback != null)
+							mCallback.shiftCurrentSong(delta);
+					}
+				});
 				break;
+			}
 			case MSG_SET_BITMAP:
 				setSongBitmap(message.arg1, (Song)message.obj);
 				break;
@@ -331,7 +357,7 @@ public final class CoverView extends View implements Handler.Callback {
 
 		for (int i=0; i <= 2 ; i++) {
 			bitmap = snapshot ? mBitmapBucket.getSnapshot(i) : mBitmapBucket.getBitmap(i);
-			if (bitmap != null && scrollX + width > x && scrollX < x + width) {
+			if (bitmap != null && !bitmap.isRecycled() && scrollX + width > x && scrollX < x + width) {
 				if (bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
 					// Scale the cover bitmap to fill the page (centre-crop). The
 					// generated bitmap carries a small transparent slack margin for
@@ -451,11 +477,15 @@ public final class CoverView extends View implements Handler.Callback {
 			}
 			case MotionEvent.ACTION_UP: {
 				VelocityTracker velocityTracker = mVelocityTracker;
-				velocityTracker.computeCurrentVelocity(1000); // report velocity in pixels-per-second, as assumed by snap-velocity and co.
-				final int velocityX = (int) velocityTracker.getXVelocity();
-				final int velocityY = (int) velocityTracker.getYVelocity();
-				mVelocityTracker.recycle();
 				mVelocityTracker = null;
+				int velocityX = 0;
+				int velocityY = 0;
+				if (velocityTracker != null) {
+					velocityTracker.computeCurrentVelocity(1000); // report velocity in pixels-per-second, as assumed by snap-velocity and co.
+					velocityX = (int) velocityTracker.getXVelocity();
+					velocityY = (int) velocityTracker.getYVelocity();
+					velocityTracker.recycle();
+				}
 
 				final int mvx = Math.abs(velocityX);
 				final int mvy = Math.abs(velocityY);
@@ -494,6 +524,17 @@ public final class CoverView extends View implements Handler.Callback {
 				mUiHandler.removeMessages(MSG_UI_LONG_CLICK);
 
 				invalidate = true;
+				break;
+			}
+			case MotionEvent.ACTION_CANCEL: {
+				// The gesture was taken over (e.g. by a parent) or interrupted:
+				// drop the tracker and any pending long-click.
+				if (mVelocityTracker != null) {
+					mVelocityTracker.recycle();
+					mVelocityTracker = null;
+				}
+				if (mUiHandler != null)
+					mUiHandler.removeMessages(MSG_UI_LONG_CLICK);
 				break;
 			}
 		}
@@ -548,24 +589,24 @@ public final class CoverView extends View implements Handler.Callback {
 		public BitmapBucket() {
 		}
 
-		public Song getSong(int i) {
+		public synchronized Song getSong(int i) {
 			return mCacheSongs[i];
 		}
 
-		public Bitmap getBitmap(int i) {
+		public synchronized Bitmap getBitmap(int i) {
 			return mCacheBitmaps[i];
 		}
 
-		public Bitmap getSnapshot(int i) {
+		public synchronized Bitmap getSnapshot(int i) {
 			return mSnapshotBitmaps[i];
 		}
 
-		public void setSongBitmap(int i, Song song, Bitmap bitmap) {
+		public synchronized void setSongBitmap(int i, Song song, Bitmap bitmap) {
 			mCacheSongs[i] = song;
 			mCacheBitmaps[i] = bitmap;
 		}
 
-		public Bitmap grepBitmap(Song song) {
+		public synchronized Bitmap grepBitmap(Song song) {
 			final int len = mCacheSongs.length;
 			for (int i = 0; i < len ; i++) {
 				if (song != null && song.equals(mCacheSongs[i])) {
@@ -582,7 +623,7 @@ public final class CoverView extends View implements Handler.Callback {
 		 *
 		 * @param futureCover the cover we are going to scroll to
 		 */
-		public void prepareScroll(int futureCover) {
+		public synchronized void prepareScroll(int futureCover) {
 			// Grab a snapshot of the bitmaps which will be used
 			// while the animation is running, so that we can concurrently
 			// modify mCacheBitmaps.
@@ -592,7 +633,8 @@ public final class CoverView extends View implements Handler.Callback {
 			// we are going to scroll, so most likely we can save 2 bitmaps by guessing the
 			// new situation. This doesn't have to be 100% correct as the next querySongs()
 			// call would fix up wrong guesses.
-			// FIXME: This may be under-locked: cache checks via getSong() and prepareScroll() may race.
+			// (The bucket accessors are synchronized: the worker thread fills the
+			// cache while the UI thread reads it and prepares scrolls.)
 			if (futureCover > 0) {
 				mCacheBitmaps[0] = mCacheBitmaps[1];
 				mCacheSongs[0] = mCacheSongs[1];
@@ -613,14 +655,14 @@ public final class CoverView extends View implements Handler.Callback {
 		/**
 		 * Abort a scroll initiated by prepareScroll.
 		 */
-		public void abortScroll() {
+		public synchronized void abortScroll() {
 			// undo our guess we did in prepareScroll
 			System.arraycopy(mSnapshotBitmaps, 0, mCacheBitmaps, 0, 3);
 			System.arraycopy(mSnapshotSongs, 0, mCacheSongs, 0, 3);
 			finalizeScroll();
 		}
 
-		public void finalizeScroll() {
+		public synchronized void finalizeScroll() {
 			for (int i=0; i <= 2; i++) {
 				mSnapshotBitmaps[i] = null;
 				mSnapshotSongs[i] = null;
