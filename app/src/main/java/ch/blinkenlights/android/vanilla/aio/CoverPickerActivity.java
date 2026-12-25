@@ -57,7 +57,7 @@ public class CoverPickerActivity extends Activity {
 
 	private GridView mGrid;
 	private View mLoading;
-	private TextView mStatus, mHeader;
+	private TextView mStatus, mHeader, mSearchStatus;
 	private Button mApply, mSaveFolder;
 
 	private final List<CoverClient.Candidate> mItems = new ArrayList<>();
@@ -85,6 +85,7 @@ public class CoverPickerActivity extends Activity {
 		mLoading = findViewById(R.id.aio_cover_loading);
 		mStatus = findViewById(R.id.aio_cover_status);
 		mHeader = findViewById(R.id.aio_cover_header);
+		mSearchStatus = findViewById(R.id.aio_cover_search_status);
 		mApply = findViewById(R.id.aio_cover_apply);
 		mSaveFolder = findViewById(R.id.aio_cover_save_folder);
 
@@ -136,6 +137,7 @@ public class CoverPickerActivity extends Activity {
 		mLoading.setVisibility(View.VISIBLE);
 		mStatus.setText(R.string.aio_cover_searching);
 		mGrid.setVisibility(View.INVISIBLE);
+		setSearchStatus(getString(R.string.aio_cover_searching));
 
 		mPool.execute(() -> {
 			final List<CoverClient.Candidate> embedded = new ArrayList<>();
@@ -181,8 +183,11 @@ public class CoverPickerActivity extends Activity {
 			if (err != null) {
 				mMain.post(() -> {
 					if (mDead.get() || isFinishing()) return;
+					String msg = getString(R.string.aio_cover_error, err);
+					setSearchStatus(msg);
 					if (mItems.isEmpty()) {
-						mStatus.setText(getString(R.string.aio_cover_error, err));
+						mLoading.setVisibility(View.VISIBLE);
+						mStatus.setText(msg);
 					}
 				});
 				return;
@@ -190,6 +195,7 @@ public class CoverPickerActivity extends Activity {
 			if (list == null || list.isEmpty()) {
 				mMain.post(() -> {
 					if (mDead.get() || isFinishing()) return;
+					setSearchStatus(getString(R.string.aio_cover_none));
 					if (mItems.isEmpty()) {
 						mLoading.setVisibility(View.VISIBLE);
 						mStatus.setText(R.string.aio_cover_none);
@@ -199,6 +205,7 @@ public class CoverPickerActivity extends Activity {
 			}
 			final int max = Math.min(list.size(), 10);
 			final AtomicInteger remaining = new AtomicInteger(max);
+			final AtomicInteger added = new AtomicInteger(0);
 			for (int i = 0; i < max; i++) {
 				final CoverClient.Candidate c = list.get(i);
 				c.source = getString(R.string.aio_cover_source_caa);
@@ -213,26 +220,39 @@ public class CoverPickerActivity extends Activity {
 							c.embedded = null;
 							mMain.post(() -> {
 								if (mDead.get() || isFinishing()) return;
+								added.incrementAndGet();
 								mItems.add(c);
 								if (mSelected < 0) mSelected = 0;
 								mAdapter.notifyDataSetChanged();
 								mLoading.setVisibility(View.GONE);
 								mGrid.setVisibility(View.VISIBLE);
+								setSearchStatus(getString(R.string.aio_cover_results_count, mItems.size()));
 							});
 						}
 					}
 					if (remaining.decrementAndGet() <= 0) {
 						mMain.post(() -> {
 							if (mDead.get() || isFinishing()) return;
-							if (mItems.isEmpty()) {
-								mLoading.setVisibility(View.VISIBLE);
-								mStatus.setText(R.string.aio_cover_none);
+							if (added.get() == 0) {
+								setSearchStatus(getString(R.string.aio_cover_none));
+								if (mItems.isEmpty()) {
+									mLoading.setVisibility(View.VISIBLE);
+									mStatus.setText(R.string.aio_cover_none);
+								}
+							} else {
+								setSearchStatus(getString(R.string.aio_cover_results_count, mItems.size()));
 							}
 						});
 					}
 				});
 			}
 		});
+	}
+
+	private void setSearchStatus(String text) {
+		if (mSearchStatus == null) return;
+		mSearchStatus.setText(text == null ? "" : text);
+		mSearchStatus.setVisibility(text == null || text.isEmpty() ? View.GONE : View.VISIBLE);
 	}
 
 	private void select(int position) {
@@ -364,6 +384,7 @@ public class CoverPickerActivity extends Activity {
 						mSaveFolder.setEnabled(true);
 						if (success) {
 							Toast.makeText(CoverPickerActivity.this, R.string.aio_cover_folder_saved, Toast.LENGTH_SHORT).show();
+							AioTools.notifyCoverChanged(CoverPickerActivity.this, mAudioFile, -1);
 						} else {
 							Toast.makeText(CoverPickerActivity.this,
 									getString(R.string.aio_save_failed, message == null ? "" : message), Toast.LENGTH_LONG).show();

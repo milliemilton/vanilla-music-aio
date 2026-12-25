@@ -143,6 +143,7 @@
 	<string name="aio_cover_header">%1$s — %2$s</string>
 	<string name="aio_cover_searching">Searching MusicBrainz / Cover Art Archive…</string>
 	<string name="aio_cover_none">No cover art found. Edit the tags and try again.</string>
+	<string name="aio_cover_results_count">%1$d covers · tap one and press Apply</string>
 	<string name="aio_cover_error">Search failed: %1$s</string>
 	<string name="aio_cover_source_caa">Cover Art Archive</string>
 	<string name="aio_cover_source_embedded">Embedded</string>

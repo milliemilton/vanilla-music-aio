@@ -29,8 +29,11 @@ import ch.blinkenlights.android.vanilla.ui.FancyMenuItem;
 import ch.blinkenlights.android.vanilla.ui.ArrowedText;
 
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
@@ -169,6 +172,16 @@ public class LibraryActivity
 	 */
 	private LibraryAdapter mCurrentAdapter;
 
+	/** Refreshes the visible library rows (covers) after a cover was replaced. */
+	private final BroadcastReceiver mCoverReceiver = new BroadcastReceiver() {
+		@Override
+		public void onReceive(Context context, Intent intent) {
+			if (mPagerAdapter != null) {
+				mPagerAdapter.invalidateData();
+			}
+		}
+	};
+
 
 	@Override
 	public void onCreate(Bundle state)
@@ -234,6 +247,14 @@ public class LibraryActivity
 		}
 
 		loadLimiterIntent(getIntent());
+
+		IntentFilter coverFilter = new IntentFilter(ch.blinkenlights.android.vanilla.aio.AioTools.ACTION_COVER_CHANGED);
+		if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+			registerReceiver(mCoverReceiver, coverFilter, Context.RECEIVER_NOT_EXPORTED);
+		} else {
+			registerReceiver(mCoverReceiver, coverFilter);
+		}
+
 		bindControlButtons();
 
 		if (mSheetMode) {
@@ -329,6 +350,16 @@ public class LibraryActivity
 	 */
 	private void dismissSheet() {
 		finish();
+	}
+
+	@Override
+	public void onDestroy()
+	{
+		try {
+			unregisterReceiver(mCoverReceiver);
+		} catch (Throwable ignored) {
+		}
+		super.onDestroy();
 	}
 
 	@Override

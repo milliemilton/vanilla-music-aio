@@ -36,21 +36,29 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.audiofx.AudioEffect;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Message;
 import android.util.DisplayMetrics;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -97,9 +105,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	private View mStatusSpacer;
 	private TextView mTopTitle;
 	private ImageButton mOverflowButton;
-	private View mBottomNavContainer;
 	private LinearLayout mBottomNav;
-	private View mBottomNavDivider;
 	private ImageButton mFavoriteButton;
 	private boolean mFavoriteOn;
 
@@ -110,16 +116,36 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	private static final int[] NAV_ICON_IDS = {
 		R.id.nav_home_icon, R.id.nav_songs_icon, R.id.nav_albums_icon, R.id.nav_artists_icon, R.id.nav_playlists_icon
 	};
-	private static final int[] NAV_LABEL_IDS = {
-		R.id.nav_home_label, R.id.nav_songs_label, R.id.nav_albums_label, R.id.nav_artists_label, R.id.nav_playlists_label
+
+	// Flat Material-style finish/repeat icons (replace the legacy circled PNGs).
+	private static final int[] AIO_FINISH_ICONS = {
+		R.drawable.aio_ic_repeat,        // FINISH_STOP (no repeat)
+		R.drawable.aio_ic_repeat,        // FINISH_REPEAT (all)
+		R.drawable.aio_ic_repeat_one,    // FINISH_REPEAT_CURRENT
+		R.drawable.aio_ic_stop,          // FINISH_STOP_CURRENT
+		R.drawable.aio_ic_shuffle        // FINISH_RANDOM
 	};
 
-	// --- lyrics preview card ---
+	// --- lyrics preview card (scrollable, all lines) ---
 	private View mLyricsPreview;
-	private TextView mLpPrev, mLpCurrent, mLpNext;
+	private ScrollView mLpScroll;
+	private LinearLayout mLpLines;
+	private final List<TextView> mPreviewLineViews = new ArrayList<TextView>();
 	private LrcParser.Document mPreviewDoc;
 	private String mPreviewPath;
 	private int mPreviewIndex = -2;
+	private int mPreviewActiveLine = -1;
+	private long mPreviewUserScrollAt = 0;
+
+	// --- refreshes artwork after a cover was replaced from the picker ---
+	private final BroadcastReceiver mCoverReceiver = new BroadcastReceiver() {
+		@Override
+		public void onReceive(Context context, Intent intent) {
+			if (mCoverView != null) {
+				mCoverView.invalidateCovers();
+			}
+		}
+	};
 
 	// --- up next ---
 	private TextView mUpNextText;
@@ -197,9 +223,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		mStatusSpacer = findViewById(R.id.aio_status_spacer);
 		mTopTitle = (TextView) findViewById(R.id.aio_top_title);
 		mOverflowButton = (ImageButton) findViewById(R.id.aio_overflow);
-		mBottomNavContainer = findViewById(R.id.aio_bottom_nav_container);
 		mBottomNav = (LinearLayout) findViewById(R.id.aio_bottom_nav);
-		mBottomNavDivider = findViewById(R.id.aio_nav_divider);
 
 		CoverView coverView = (CoverView) findViewById(R.id.cover_view);
 		coverView.setup(mLooper, this, CoverBitmap.STYLE_NO_INFO);
@@ -215,9 +239,9 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 
 		mLyricsPreview = findViewById(R.id.aio_lyrics_preview);
 		mLyricsPreview.setOnClickListener(this);
-		mLpPrev = (TextView) findViewById(R.id.aio_lp_prev);
-		mLpCurrent = (TextView) findViewById(R.id.aio_lp_current);
-		mLpNext = (TextView) findViewById(R.id.aio_lp_next);
+		mLpScroll = (ScrollView) findViewById(R.id.aio_lp_scroll);
+		mLpLines = (LinearLayout) findViewById(R.id.aio_lp_lines);
+		setupLyricsPreviewScroll();
 
 		mUpNextText = (TextView) findViewById(R.id.aio_up_next);
 		findViewById(R.id.aio_up_next_row).setOnClickListener(this);
@@ -271,6 +295,13 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 
 		mAppliedThemeMode = ThemeMode.getMode(this);
 		updateUpNext();
+
+		IntentFilter coverFilter = new IntentFilter(AioTools.ACTION_COVER_CHANGED);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			registerReceiver(mCoverReceiver, coverFilter, Context.RECEIVER_NOT_EXPORTED);
+		} else {
+			registerReceiver(mCoverReceiver, coverFilter);
+		}
 	}
 
 	@Override
@@ -311,7 +342,6 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	 */
 	private void applyThemePalette() {
 		final int bg = ThemeMode.background(this);
-		final int bar = ThemeMode.barBackground(this);
 		final int drawer = ThemeMode.drawerBackground(this);
 		final int primary = ThemeMode.textPrimary(this);
 		final int secondary = ThemeMode.textSecondary(this);
@@ -330,7 +360,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		if (cover != null) {
 			GradientDrawable coverBg = new GradientDrawable();
 			coverBg.setColor(card);
-			coverBg.setCornerRadius(dp(cover, 18));
+			coverBg.setCornerRadius(dp(cover, 16));
 			cover.setBackground(coverBg);
 		}
 
@@ -358,6 +388,8 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			circle.setShape(GradientDrawable.OVAL);
 			circle.setColor(accent);
 			mPlayPauseButton.setBackground(circle);
+			mPlayPauseButton.setImageResource((mState & PlaybackService.FLAG_PLAYING) == 0
+				? R.drawable.aio_ic_play_arrow : R.drawable.aio_ic_pause);
 		}
 		updateRepeatTint();
 
@@ -370,25 +402,18 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		cardBg.setColor(card);
 		cardBg.setCornerRadius(dp(mLyricsPreview, 16));
 		mLyricsPreview.setBackground(cardBg);
-		mLpCurrent.setTextColor(primary);
-		mLpPrev.setTextColor(muted);
-		mLpNext.setTextColor(muted);
+		applyPreviewLineStyles();
 
 		// Up next
 		mUpNextText.setTextColor(secondary);
 		ImageView chevron = (ImageView) findViewById(R.id.aio_queue_chevron);
 		if (chevron != null) chevron.setColorFilter(secondary);
 
-		// Bottom navigation bar
-		mBottomNavContainer.setBackgroundColor(bar);
-		mBottomNavDivider.setBackgroundColor(divider);
+		// Bottom navigation bar: transparent, icons only (active icon in teal)
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			ImageView icon = (ImageView) findViewById(NAV_ICON_IDS[i]);
-			TextView label = (TextView) findViewById(NAV_LABEL_IDS[i]);
 			boolean active = (i == 0); // Now Playing is always "Home"
 			icon.setColorFilter(active ? accent : iconInactive);
-			label.setTextColor(active ? accent : iconInactive);
-			label.setVisibility(active ? View.VISIBLE : View.INVISIBLE);
 		}
 
 		// Lyrics full-screen panel
@@ -417,7 +442,8 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		if (end == null) return;
 		int finish = PlaybackService.finishAction(mState);
 		boolean active = finish != SongTimeline.FINISH_STOP;
-		end.setColorFilter(active ? ThemeMode.ACCENT : ThemeMode.textPrimary(this));
+		end.setImageResource(AIO_FINISH_ICONS[finish]);
+		end.setColorFilter(active ? ThemeMode.ACCENT : ThemeMode.textSecondary(this));
 	}
 
 	private void updateFavoriteState(boolean found) {
@@ -502,6 +528,11 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	protected void onStateChange(int state, int toggled)
 	{
 		super.onStateChange(state, toggled);
+		// Replace the legacy circled PNG icons with the flat Material vectors.
+		if (mPlayPauseButton != null) {
+			mPlayPauseButton.setImageResource((state & PlaybackService.FLAG_PLAYING) == 0
+				? R.drawable.aio_ic_play_arrow : R.drawable.aio_ic_pause);
+		}
 		updateRepeatTint();
 		if ((toggled & PlaybackService.FLAG_PLAYING) != 0) {
 			schedulePreviewTick();
@@ -590,12 +621,16 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	}
 
 	// ------------------------------------------------------------------
-	// Live synced-lyrics preview card (3 lines, auto-scrolling)
+	// Live lyrics preview card: scrollable list of all lines.
+	// Synced lyrics auto-scroll to the active line; plain (unsynced) lyrics
+	// can be rolled freely by hand. A tap (without dragging) still opens the
+	// full-screen lyrics panel.
 	// ------------------------------------------------------------------
 
 	private void showLyricsPreviewEmpty() {
 		mPreviewDoc = null;
 		mPreviewIndex = -2;
+		mPreviewActiveLine = -1;
 		if (mLyricsPreview != null) {
 			mLyricsPreview.setVisibility(View.GONE);
 		}
@@ -605,6 +640,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	private void loadLyricsPreview(final Song song) {
 		mPreviewDoc = null;
 		mPreviewIndex = -2;
+		mPreviewActiveLine = -1;
 		mPreviewPath = song == null ? null : song.path;
 		if (mLyricsPreview == null) return;
 		mLyricsPreview.setVisibility(View.GONE);
@@ -630,6 +666,53 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		});
 	}
 
+	/**
+	 * Wires the preview card's ScrollView: vertical drags scroll the lyrics
+	 * smoothly (pausing auto-scroll for a moment), a plain tap opens the
+	 * full-screen lyrics panel.
+	 */
+	private void setupLyricsPreviewScroll() {
+		if (mLpScroll == null) return;
+		final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+		mLpScroll.setOnTouchListener(new View.OnTouchListener() {
+			private float mDownX, mDownY;
+			private boolean mMoved;
+
+			@Override
+			public boolean onTouch(View v, MotionEvent ev) {
+				switch (ev.getActionMasked()) {
+					case MotionEvent.ACTION_DOWN:
+						mDownX = ev.getX();
+						mDownY = ev.getY();
+						mMoved = false;
+						break;
+					case MotionEvent.ACTION_MOVE:
+						if (!mMoved && (Math.abs(ev.getY() - mDownY) > slop || Math.abs(ev.getX() - mDownX) > slop)) {
+							mMoved = true;
+						}
+						if (mMoved) {
+							mPreviewUserScrollAt = System.currentTimeMillis();
+						}
+						break;
+					case MotionEvent.ACTION_UP:
+						if (mMoved) {
+							mPreviewUserScrollAt = System.currentTimeMillis();
+						} else {
+							showLyricsPanel();
+						}
+						break;
+					case MotionEvent.ACTION_CANCEL:
+						if (mMoved) {
+							mPreviewUserScrollAt = System.currentTimeMillis();
+						}
+						break;
+				}
+				// Let the ScrollView handle the gesture itself.
+				return false;
+			}
+		});
+	}
+
 	private void applyLyricsPreview(LrcParser.Document doc) {
 		if (doc == null || doc.isEmpty()) {
 			showLyricsPreviewEmpty();
@@ -637,39 +720,69 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		}
 		mPreviewDoc = doc;
 		mPreviewIndex = -2;
+		mPreviewActiveLine = -1;
+		mPreviewUserScrollAt = 0;
 		mLyricsPreview.setVisibility(View.VISIBLE);
+		buildPreviewLines(doc);
 		if (doc.synced) {
 			updateLyricsPreviewAt(currentPlaybackPosition());
 			schedulePreviewTick();
 		} else {
-			// Plain lyrics: show the first up to three non-empty lines.
-			String[] lines = firstPlainLines(doc, 3);
-			setPreviewLine(mLpPrev, lines[0]);
-			setPreviewLine(mLpCurrent, lines[1]);
-			setPreviewLine(mLpNext, lines[2]);
-			mLpPrev.setTextColor(ThemeMode.textMuted(this));
-			mLpCurrent.setTextColor(ThemeMode.textPrimary(this));
-			mLpNext.setTextColor(ThemeMode.textMuted(this));
+			// Plain (unsynced) lyrics: every line lives in the small
+			// scrollable card so the user can roll through the whole song.
+			if (mLpScroll != null) mLpScroll.scrollTo(0, 0);
 		}
 	}
 
-	private String[] firstPlainLines(LrcParser.Document doc, int max) {
-		List<String> out = new ArrayList<String>(max);
-		for (int i = 0; i < doc.lines.size() && out.size() < max; i++) {
+	/**
+	 * (Re)creates one centred TextView per lyric line inside the preview
+	 * ScrollView. Synced lyrics keep empty timed lines as a "♪" placeholder;
+	 * plain lyrics skip blank lines.
+	 */
+	private void buildPreviewLines(LrcParser.Document doc) {
+		if (mLpLines == null) return;
+		mLpLines.removeAllViews();
+		mPreviewLineViews.clear();
+		final int padV = Math.round(3 * getResources().getDisplayMetrics().density);
+		for (int i = 0; i < doc.lines.size(); i++) {
 			String t = doc.lines.get(i).text;
-			if (t != null && t.trim().length() > 0) {
-				out.add(t.trim());
+			boolean blank = t == null || t.trim().isEmpty();
+			if (!doc.synced && blank) continue;
+			TextView tv = new TextView(this);
+			tv.setText(blank ? "♪" : t.trim());
+			tv.setGravity(Gravity.CENTER);
+			tv.setLayoutParams(new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+			tv.setPadding(0, padV, 0, padV);
+			tv.setLineSpacing(0f, 1.12f);
+			tv.setSingleLine(false);
+			mLpLines.addView(tv);
+			mPreviewLineViews.add(tv);
+		}
+		applyPreviewLineStyles();
+	}
+
+	private void applyPreviewLineStyles() {
+		final int primary = ThemeMode.textPrimary(this);
+		final int secondary = ThemeMode.textSecondary(this);
+		final int muted = ThemeMode.textMuted(this);
+		final boolean synced = mPreviewDoc != null && mPreviewDoc.synced;
+		for (int i = 0; i < mPreviewLineViews.size(); i++) {
+			TextView tv = mPreviewLineViews.get(i);
+			if (!synced) {
+				tv.setTextColor(secondary);
+				tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+				tv.setTypeface(null, Typeface.NORMAL);
+			} else if (i == mPreviewActiveLine) {
+				tv.setTextColor(primary);
+				tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+				tv.setTypeface(null, Typeface.BOLD);
+			} else {
+				tv.setTextColor(muted);
+				tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+				tv.setTypeface(null, Typeface.NORMAL);
 			}
 		}
-		while (out.size() < max) out.add("");
-		return out.toArray(new String[0]);
-	}
-
-	private void setPreviewLine(TextView view, String text) {
-		if (view == null) return;
-		if (text == null) text = "";
-		view.setText(text);
-		view.setVisibility(text.isEmpty() ? View.INVISIBLE : View.VISIBLE);
 	}
 
 	private long currentPlaybackPosition() {
@@ -695,20 +808,31 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		}
 		if (active == mPreviewIndex) return;
 		mPreviewIndex = active;
-		String prev = active > 0 ? lines.get(active - 1).text : "";
-		String cur;
-		String next;
-		if (active < 0) {
-			cur = lines.isEmpty() ? "" : lines.get(0).text;
-			next = lines.size() > 1 ? lines.get(1).text : "";
-		} else {
-			cur = lines.get(active).text;
-			next = active + 1 < lines.size() ? lines.get(active + 1).text : "";
+		mPreviewActiveLine = active;
+		applyPreviewLineStyles();
+		// Keep auto-centring unless the user scrolled by hand just now.
+		if (System.currentTimeMillis() - mPreviewUserScrollAt > 3000) {
+			scrollPreviewToLine(active);
 		}
-		if (cur == null || cur.trim().isEmpty()) cur = "♪";
-		setPreviewLine(mLpPrev, prev);
-		setPreviewLine(mLpCurrent, cur);
-		setPreviewLine(mLpNext, next);
+	}
+
+	private void scrollPreviewToLine(final int lineIndex) {
+		if (mLpScroll == null || mLpLines == null) return;
+		mLpScroll.post(new Runnable() {
+			@Override
+			public void run() {
+				if (lineIndex < 0 || lineIndex >= mLpLines.getChildCount()) {
+					if (mLpScroll != null) mLpScroll.smoothScrollTo(0, 0);
+					return;
+				}
+				View child = mLpLines.getChildAt(lineIndex);
+				int h = mLpScroll.getHeight();
+				if (h <= 0 || child == null) return;
+				int y = child.getTop() - (h - child.getHeight()) / 2;
+				if (y < 0) y = 0;
+				mLpScroll.smoothScrollTo(0, y);
+			}
+		});
 	}
 
 	private void schedulePreviewTick() {
@@ -1245,7 +1369,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	}
 
 	private void showLyricsPanel() {
-		if (mAioPanel == null) return;
+		if (mAioPanel == null || mAioLyricsVisible) return;
 		mAioLyricsVisible = true;
 		mAioPanel.animate().cancel();
 		mAioPanel.setAlpha(0f);
@@ -1407,6 +1531,10 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 
 	@Override
 	public void onDestroy() {
+		try {
+			unregisterReceiver(mCoverReceiver);
+		} catch (Throwable ignored) {
+		}
 		super.onDestroy();
 		mAioExec.shutdownNow();
 	}

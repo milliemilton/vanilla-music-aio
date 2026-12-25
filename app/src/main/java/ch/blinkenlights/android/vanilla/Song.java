@@ -91,6 +91,14 @@ public class Song implements Comparable<Song> {
 	private static CoverCache sCoverCache = null;
 
 	/**
+	 * CoverCache epoch at which FLAG_NO_COVER was set by a failed cover
+	 * lookup. When the cache is evicted (epoch bumps) the flag is retried.
+	 * A negative value means the flag came from the MediaStore
+	 * (song has no album) and is never retried.
+	 */
+	private int coverEpoch = -1;
+
+	/**
 	 * Id of this song in the MediaStore
 	 */
 	public long id;
@@ -264,16 +272,26 @@ public class Song implements Comparable<Song> {
 	 * @return The album art or null if no album art could be found
 	 */
 	private Bitmap getCoverInternal(Context context, int size) {
-		if (CoverCache.mCoverLoadMode == 0 || id <= -1 || (flags & FLAG_NO_COVER) != 0)
+		if (CoverCache.mCoverLoadMode == 0 || id <= -1)
 			return null;
+
+		if ((flags & FLAG_NO_COVER) != 0) {
+			if (coverEpoch < 0 || coverEpoch == CoverCache.epoch())
+				return null;
+			// The cover cache was evicted since the last failed lookup
+			// (e.g. a new cover was written into the file): retry.
+			flags &= ~FLAG_NO_COVER;
+		}
 
 		if (sCoverCache == null)
 			sCoverCache = new CoverCache(context.getApplicationContext());
 
 		Bitmap cover = sCoverCache.getCoverFromSong(context, this, size);
 
-		if (cover == null)
+		if (cover == null) {
 			flags |= FLAG_NO_COVER;
+			coverEpoch = CoverCache.epoch();
+		}
 		return cover;
 	}
 

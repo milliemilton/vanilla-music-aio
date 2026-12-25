@@ -23,8 +23,8 @@ android {
         applicationId "ch.blinkenlights.android.vanilla.aio"
         minSdk rootProject.ext.minSdkVersion
         targetSdk rootProject.ext.targetSdkVersion
-        versionCode 14000
-        versionName "1.4.0-aio"
+        versionCode 14001
+        versionName "1.4.1-aio"
         // Single-ABI build: only ARM64 devices (keeps the APK small and avoids
         // packaging legacy armeabi-v7a / x86 native libraries).
         ndk {

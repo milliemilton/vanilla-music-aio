@@ -1144,6 +1144,23 @@ public final class PlaybackService extends Service
 	}
 
 	/**
+	 * Re-renders the home-screen widgets (used after the album cover changed).
+	 * Runs on the service worker thread.
+	 */
+	public static void refreshWidgets(Context context)
+	{
+		final PlaybackService s = sInstance;
+		if (s == null) return;
+		s.mHandler.post(new Runnable() {
+			@Override
+			public void run()
+			{
+				s.updateWidgets();
+			}
+		});
+	}
+
+	/**
 	 * Scrobbles and broadcasts the currently playing song
 	 */
 	private void scrobbleBroadcast() {

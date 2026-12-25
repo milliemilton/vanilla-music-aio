@@ -131,7 +131,7 @@ public final class CoverBitmap {
 		case STYLE_INFO_BELOW:
 			return createSeparatedBitmap(context, coverArt, song, width, height);
 		case STYLE_NO_INFO:
-			return createScaledBitmap(coverArt, width, height);
+			return createFilledCoverBitmap(coverArt, width, height);
 		default:
 			throw new IllegalArgumentException("Invalid bitmap type given: " + style);
 		}
@@ -295,6 +295,30 @@ public final class CoverBitmap {
 		drawText(canvas, artist, tstart, top, width, twidth, paint);
 
 		return bitmap;
+	}
+
+	/**
+	 * Creates a cover-only bitmap that fills the whole width x height rectangle
+	 * edge-to-edge (centre-crop, aspect ratio preserved, no transparent slack
+	 * margin). Used by the full-page Now Playing art where any border would
+	 * show up as a dark inner frame around the cover.
+	 */
+	private static Bitmap createFilledCoverBitmap(Bitmap source, int width, int height)
+	{
+		if (source == null || width < 1 || height < 1)
+			return null;
+		final int srcW = source.getWidth();
+		final int srcH = source.getHeight();
+		if (srcW < 1 || srcH < 1)
+			return null;
+		final float scale = Math.max((float) width / srcW, (float) height / srcH);
+		final int scaledW = Math.max(1, Math.round(srcW * scale));
+		final int scaledH = Math.max(1, Math.round(srcH * scale));
+		Bitmap scaled = Bitmap.createScaledBitmap(source, scaledW, scaledH, true);
+		Bitmap dst = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+		Canvas canvas = new Canvas(dst);
+		canvas.drawBitmap(scaled, (width - scaledW) / 2f, (height - scaledH) / 2f, null);
+		return dst;
 	}
 
 	/**

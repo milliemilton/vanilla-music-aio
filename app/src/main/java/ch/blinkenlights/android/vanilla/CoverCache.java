@@ -149,12 +149,40 @@ public class CoverCache {
 	}
 
 	/**
+	 * Monotonically increasing generation counter. Bumped whenever cached
+	 * covers are evicted so that in-memory negative results
+	 * ({@link Song#FLAG_NO_COVER}) are retried instead of sticking forever.
+	 */
+	private static volatile int sEpoch = 0;
+
+	public static int epoch() {
+		return sEpoch;
+	}
+
+	/**
 	 * Deletes all items hold in the cover caches
 	 */
 	public static void evictAll() {
 		if (sBitmapDiskCache != null) {
 			sBitmapDiskCache.evictAll();
 		}
+		sEpoch++;
+	}
+
+	/**
+	 * Evicts every cached size of the cover for the given album so the next
+	 * lookup reloads the (possibly newly written) artwork from the track.
+	 */
+	public static void evictAlbum(Context ctx, long albumId) {
+		if (ctx != null && sBitmapDiskCache == null) {
+			new CoverCache(ctx.getApplicationContext());
+		}
+		if (sBitmapDiskCache != null && albumId >= 0) {
+			sBitmapDiskCache.evict(new CoverKey(MediaUtils.TYPE_ALBUM, albumId, SIZE_SMALL));
+			sBitmapDiskCache.evict(new CoverKey(MediaUtils.TYPE_ALBUM, albumId, SIZE_MEDIUM));
+			sBitmapDiskCache.evict(new CoverKey(MediaUtils.TYPE_ALBUM, albumId, SIZE_LARGE));
+		}
+		sEpoch++;
 	}
 
 
@@ -300,6 +328,14 @@ public class CoverCache {
 		}
 
 		/**
+		 * Deletes a single cache entry.
+		 */
+		public void evict(CoverKey key) {
+			SQLiteDatabase dbh = getWritableDatabase();
+			dbh.delete(TABLE_NAME, "id=?", new String[] { Long.toString(key.hashCode()) });
+		}
+
+		/**
 		 * Checks if given stamp is considered to be expired
 		 *
 		 * @param stamp The timestamp to check
@@ -361,7 +397,7 @@ public class CoverCache {
 			values.put("size"   , out.size());
 			values.put("blob"   , out.toByteArray());
 
-			dbh.insert(TABLE_NAME, null, values);
+			dbh.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE);
 		}
 
 		/**
@@ -411,6 +447,32 @@ public class CoverCache {
 				InputStream inputStream = null;
 				InputStream sampleInputStream = null; // same as inputStream but used for getSampleSize
 
+				if (inputStream == null && (CoverCache.mCoverLoadMode & CoverCache.COVER_MODE_INLINE) != 0) {
+					MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+					mmr.setDataSource(song.path);
+
+					byte[] data = mmr.getEmbeddedPicture();
+					if (data != null) {
+						sampleInputStream = new ByteArrayInputStream(data);
+						inputStream = new ByteArrayInputStream(data);
+					}
+					mmr.release();
+				}
+
+				if (inputStream == null && (CoverCache.mCoverLoadMode & CoverCache.COVER_MODE_ANDROID) != 0) {
+					ContentResolver res = ctx.getContentResolver();
+					long[] androidIds = MediaUtils.getAndroidMediaIds(ctx, song);
+					long albumId = androidIds[1];
+
+					if (albumId != -1) {
+						// now we can query for the album art path if we found an album id
+						Uri uri =  Uri.parse("content://media/external/audio/albumart/"+albumId);
+						sampleInputStream = res.openInputStream(uri);
+						if (sampleInputStream != null) // cache misses are VERY expensive here, so we check if the first open worked
+							inputStream = res.openInputStream(uri);
+					}
+				}
+
 				if ((CoverCache.mCoverLoadMode & CoverCache.COVER_MODE_VANILLA) != 0) {
 					final File baseFile  = new File(song.path);  // File object of queried song
 					String bestMatchPath = null;                 // The best cover-path we found
@@ -455,32 +517,6 @@ public class CoverCache {
 						inputStream = new FileInputStream(guessedFile);
 						sampleInputStream = new FileInputStream(guessedFile);
 					}
-				}
-
-				if (inputStream == null && (CoverCache.mCoverLoadMode & CoverCache.COVER_MODE_ANDROID) != 0) {
-					ContentResolver res = ctx.getContentResolver();
-					long[] androidIds = MediaUtils.getAndroidMediaIds(ctx, song);
-					long albumId = androidIds[1];
-
-					if (albumId != -1) {
-						// now we can query for the album art path if we found an album id
-						Uri uri =  Uri.parse("content://media/external/audio/albumart/"+albumId);
-						sampleInputStream = res.openInputStream(uri);
-						if (sampleInputStream != null) // cache misses are VERY expensive here, so we check if the first open worked
-							inputStream = res.openInputStream(uri);
-					}
-				}
-
-				if (inputStream == null && (CoverCache.mCoverLoadMode & CoverCache.COVER_MODE_INLINE) != 0) {
-					MediaMetadataRetriever mmr = new MediaMetadataRetriever();
-					mmr.setDataSource(song.path);
-
-					byte[] data = mmr.getEmbeddedPicture();
-					if (data != null) {
-						sampleInputStream = new ByteArrayInputStream(data);
-						inputStream = new ByteArrayInputStream(data);
-					}
-					mmr.release();
 				}
 
 				if (inputStream != null) {

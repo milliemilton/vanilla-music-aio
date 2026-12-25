@@ -166,6 +166,16 @@ public class LazyCoverView extends ImageView
 	}
 
 	/**
+	 * Drops all in-memory cover thumbnails so the next bind reloads them from
+	 * the (possibly updated) CoverCache / track artwork.
+	 */
+	public static void clearCache() {
+		if (sBitmapLruCache != null) {
+			sBitmapLruCache.evictAll();
+		}
+	}
+
+	/**
 	 * Attempts to set the image of this cover
 	 * Must be called from an UI thread
 	 * 

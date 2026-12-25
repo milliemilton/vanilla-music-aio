@@ -53,6 +53,7 @@ public final class TagWriteTask {
 		EXEC.execute(new Runnable() {
 			@Override
 			public void run() {
+				final long previousAlbumId = AioTools.lookupAlbumId(app, original.getAbsolutePath());
 				File work = null;
 				try {
 					work = TagIO.makeWorkCopy(app, original);
@@ -68,6 +69,9 @@ public final class TagWriteTask {
 									workFile.delete();
 									if (success) {
 										AioStorage.scan(app, original);
+										// Cover caches (memory + disk), Now Playing, the library
+										// drawer and widgets must pick up the new artwork at once.
+										AioTools.notifyCoverChanged(app, original, previousAlbumId);
 									}
 									if (cb != null) cb.onDone(success, message);
 								}

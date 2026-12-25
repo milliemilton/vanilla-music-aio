@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Redesigned single-page Now Playing layout (Music 1.4.0).
+  Redesigned single-page Now Playing layout (Music 1.4.x).
   Palette colours are applied at runtime by FullPlaybackActivity from ThemeMode
   so Light / Dark / AMOLED / Follow-system all look right.
 -->
@@ -46,7 +46,7 @@
 				android:layout_gravity="end|center_vertical"
 				android:background="?android:attr/selectableItemBackgroundBorderless"
 				android:contentDescription="@string/aio_menu_more"
-				android:scaleType="fitCenter"
+				android:scaleType="centerInside"
 				android:src="@drawable/aio_ic_more_vert" />
 		</FrameLayout>
 
@@ -107,13 +107,17 @@
 				android:id="@+id/seek_bar"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:paddingStart="2dp"
-				android:paddingTop="6dp"
-				android:paddingEnd="2dp"
-				android:paddingBottom="6dp"
+				android:clipToPadding="false"
+				android:minHeight="20dp"
+				android:maxHeight="20dp"
+				android:paddingStart="0dp"
+				android:paddingTop="5dp"
+				android:paddingEnd="0dp"
+				android:paddingBottom="5dp"
 				android:progressDrawable="@drawable/aio_seek_progress"
 				android:splitTrack="false"
-				android:thumb="@drawable/aio_seek_thumb" />
+				android:thumb="@drawable/aio_seek_thumb"
+				android:thumbOffset="0dp" />
 
 			<RelativeLayout
 				android:layout_width="match_parent"
@@ -148,55 +152,55 @@
 			<ImageButton
 				android:id="@+id/end_action"
 				android:layout_width="0dp"
-				android:layout_height="46dp"
+				android:layout_height="44dp"
 				android:layout_weight="1"
 				android:background="?android:attr/selectableItemBackgroundBorderless"
 				android:contentDescription="@string/cycle_repeat_mode"
-				android:scaleType="fitCenter"
-				android:src="@drawable/repeat_inactive" />
+				android:scaleType="centerInside"
+				android:src="@drawable/aio_ic_repeat" />
 
 			<ImageButton
 				android:id="@+id/previous"
 				android:layout_width="0dp"
-				android:layout_height="46dp"
+				android:layout_height="44dp"
 				android:layout_weight="1"
 				android:background="?android:attr/selectableItemBackgroundBorderless"
 				android:contentDescription="@string/previous_song"
-				android:scaleType="fitCenter"
-				android:src="@drawable/previous" />
+				android:scaleType="centerInside"
+				android:src="@drawable/aio_ic_skip_previous" />
 
 			<ImageButton
 				android:id="@+id/play_pause"
-				android:layout_width="64dp"
-				android:layout_height="64dp"
+				android:layout_width="60dp"
+				android:layout_height="60dp"
 				android:background="@drawable/aio_play_circle"
 				android:contentDescription="@string/play_pause"
 				android:padding="17dp"
 				android:scaleType="fitCenter"
-				android:src="@drawable/play" />
+				android:src="@drawable/aio_ic_play_arrow" />
 
 			<ImageButton
 				android:id="@+id/next"
 				android:layout_width="0dp"
-				android:layout_height="46dp"
+				android:layout_height="44dp"
 				android:layout_weight="1"
 				android:background="?android:attr/selectableItemBackgroundBorderless"
 				android:contentDescription="@string/next_song"
-				android:scaleType="fitCenter"
-				android:src="@drawable/next" />
+				android:scaleType="centerInside"
+				android:src="@drawable/aio_ic_skip_next" />
 
 			<ImageButton
 				android:id="@+id/aio_favorite"
 				android:layout_width="0dp"
-				android:layout_height="46dp"
+				android:layout_height="44dp"
 				android:layout_weight="1"
 				android:background="?android:attr/selectableItemBackgroundBorderless"
 				android:contentDescription="@string/add_to_favorites"
-				android:scaleType="fitCenter"
+				android:scaleType="centerInside"
 				android:src="@drawable/aio_ic_heart_outline" />
 		</LinearLayout>
 
-		<!-- Live scrolling synced lyrics preview (3 lines) -->
+		<!-- Live lyrics preview card: scrollable list of all lines (synced auto-scrolls, plain is hand-scrollable) -->
 		<LinearLayout
 			android:id="@+id/aio_lyrics_preview"
 			android:layout_width="match_parent"
@@ -207,43 +211,31 @@
 			android:background="@drawable/aio_lyrics_card"
 			android:clickable="true"
 			android:focusable="true"
-			android:gravity="center_horizontal"
 			android:orientation="vertical"
-			android:paddingStart="14dp"
-			android:paddingTop="10dp"
-			android:paddingEnd="14dp"
-			android:paddingBottom="10dp"
 			android:visibility="gone">
 
-			<TextView
-				android:id="@+id/aio_lp_prev"
+			<ScrollView
+				android:id="@+id/aio_lp_scroll"
 				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
-				android:ellipsize="end"
-				android:gravity="center"
-				android:maxLines="1"
-				android:textSize="13sp" />
+				android:layout_height="96dp"
+				android:clipToPadding="false"
+				android:fadeScrollbars="true"
+				android:fillViewport="true"
+				android:overScrollMode="ifContentScrolls"
+				android:paddingStart="14dp"
+				android:paddingEnd="14dp"
+				android:scrollbarStyle="outsideOverlay"
+				android:scrollbars="vertical">
 
-			<TextView
-				android:id="@+id/aio_lp_current"
-				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
-				android:layout_marginTop="2dp"
-				android:layout_marginBottom="2dp"
-				android:ellipsize="end"
-				android:gravity="center"
-				android:maxLines="1"
-				android:textSize="16sp"
-				android:textStyle="bold" />
-
-			<TextView
-				android:id="@+id/aio_lp_next"
-				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
-				android:ellipsize="end"
-				android:gravity="center"
-				android:maxLines="1"
-				android:textSize="13sp" />
+				<LinearLayout
+					android:id="@+id/aio_lp_lines"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:gravity="center_vertical|center_horizontal"
+					android:orientation="vertical"
+					android:paddingTop="10dp"
+					android:paddingBottom="10dp" />
+			</ScrollView>
 		</LinearLayout>
 
 		<!-- Subtle up-next line + down-chevron queue button -->
@@ -273,174 +265,112 @@
 
 			<ImageButton
 				android:id="@+id/aio_queue_chevron"
-				android:layout_width="40dp"
-				android:layout_height="40dp"
+				android:layout_width="44dp"
+				android:layout_height="44dp"
 				android:background="?android:attr/selectableItemBackgroundBorderless"
 				android:contentDescription="@string/show_queue"
-				android:scaleType="fitCenter"
+				android:scaleType="centerInside"
 				android:src="@drawable/aio_ic_chevron_down" />
 		</LinearLayout>
 
-		<!-- Minimalist five-icon bottom navigation bar -->
+		<!-- Five-icon bottom navigation bar: transparent, icons only (no strip, no labels) -->
 		<LinearLayout
 			android:id="@+id/aio_bottom_nav_container"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:elevation="8dp"
+			android:background="@android:color/transparent"
 			android:orientation="vertical">
-
-			<View
-				android:id="@+id/aio_nav_divider"
-				android:layout_width="match_parent"
-				android:layout_height="1dp" />
 
 			<LinearLayout
 				android:id="@+id/aio_bottom_nav"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:orientation="horizontal"
-				android:paddingTop="6dp"
-				android:paddingBottom="6dp">
+				android:orientation="horizontal">
 
-				<LinearLayout
+				<FrameLayout
 					android:id="@+id/nav_home"
 					android:layout_width="0dp"
-					android:layout_height="wrap_content"
+					android:layout_height="44dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
-					android:focusable="true"
-					android:gravity="center"
-					android:orientation="vertical"
-					android:paddingTop="3dp"
-					android:paddingBottom="1dp">
+					android:focusable="true">
 
 					<ImageView
 						android:id="@+id/nav_home_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
+						android:layout_gravity="center"
 						android:src="@drawable/aio_ic_home" />
+				</FrameLayout>
 
-					<TextView
-						android:id="@+id/nav_home_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
-						android:text="@string/aio_nav_home"
-						android:textSize="10sp" />
-				</LinearLayout>
-
-				<LinearLayout
+				<FrameLayout
 					android:id="@+id/nav_songs"
 					android:layout_width="0dp"
-					android:layout_height="wrap_content"
+					android:layout_height="44dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
-					android:focusable="true"
-					android:gravity="center"
-					android:orientation="vertical"
-					android:paddingTop="3dp"
-					android:paddingBottom="1dp">
+					android:focusable="true">
 
 					<ImageView
 						android:id="@+id/nav_songs_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
+						android:layout_gravity="center"
 						android:src="@drawable/aio_ic_songs" />
+				</FrameLayout>
 
-					<TextView
-						android:id="@+id/nav_songs_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
-						android:text="@string/songs"
-						android:textSize="10sp" />
-				</LinearLayout>
-
-				<LinearLayout
+				<FrameLayout
 					android:id="@+id/nav_albums"
 					android:layout_width="0dp"
-					android:layout_height="wrap_content"
+					android:layout_height="44dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
-					android:focusable="true"
-					android:gravity="center"
-					android:orientation="vertical"
-					android:paddingTop="3dp"
-					android:paddingBottom="1dp">
+					android:focusable="true">
 
 					<ImageView
 						android:id="@+id/nav_albums_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
+						android:layout_gravity="center"
 						android:src="@drawable/aio_ic_albums" />
+				</FrameLayout>
 
-					<TextView
-						android:id="@+id/nav_albums_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
-						android:text="@string/albums"
-						android:textSize="10sp" />
-				</LinearLayout>
-
-				<LinearLayout
+				<FrameLayout
 					android:id="@+id/nav_artists"
 					android:layout_width="0dp"
-					android:layout_height="wrap_content"
+					android:layout_height="44dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
-					android:focusable="true"
-					android:gravity="center"
-					android:orientation="vertical"
-					android:paddingTop="3dp"
-					android:paddingBottom="1dp">
+					android:focusable="true">
 
 					<ImageView
 						android:id="@+id/nav_artists_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
+						android:layout_gravity="center"
 						android:src="@drawable/aio_ic_artists" />
+				</FrameLayout>
 
-					<TextView
-						android:id="@+id/nav_artists_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
-						android:text="@string/artists"
-						android:textSize="10sp" />
-				</LinearLayout>
-
-				<LinearLayout
+				<FrameLayout
 					android:id="@+id/nav_playlists"
 					android:layout_width="0dp"
-					android:layout_height="wrap_content"
+					android:layout_height="44dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
-					android:focusable="true"
-					android:gravity="center"
-					android:orientation="vertical"
-					android:paddingTop="3dp"
-					android:paddingBottom="1dp">
+					android:focusable="true">
 
 					<ImageView
 						android:id="@+id/nav_playlists_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
+						android:layout_gravity="center"
 						android:src="@drawable/aio_ic_playlists" />
-
-					<TextView
-						android:id="@+id/nav_playlists_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
-						android:text="@string/playlists"
-						android:textSize="10sp" />
-				</LinearLayout>
+				</FrameLayout>
 			</LinearLayout>
 		</LinearLayout>
 	</LinearLayout>

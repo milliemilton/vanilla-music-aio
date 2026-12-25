@@ -25,6 +25,7 @@ package ch.blinkenlights.android.vanilla;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
@@ -106,6 +107,8 @@ public final class CoverView extends View implements Handler.Callback {
 	 * The y coordinate of the last touch down or move event.
 	 */
 	private float mLastMotionY;
+	/** Reused destination rect for scaling the cover to fill the view. */
+	private final RectF mDstRect = new RectF();
 	/**
 	 * The message handler used by this class.
 	 */
@@ -166,6 +169,18 @@ public final class CoverView extends View implements Handler.Callback {
 	public void querySongs() {
 		mHandler.removeMessages(MSG_QUERY_SONGS);
 		mHandler.sendEmptyMessage(MSG_QUERY_SONGS);
+	}
+
+	/**
+	 * Drops the cached bitmaps for all three queue slots and regenerates them
+	 * from the current song artwork (used after a new cover was written).
+	 */
+	public void invalidateCovers() {
+		mHandler.removeMessages(MSG_SET_BITMAP);
+		for (int i = 0; i < 3; i++) {
+			mBitmapBucket.setSongBitmap(i, null, null);
+		}
+		querySongs();
 	}
 
 	/**
@@ -317,9 +332,20 @@ public final class CoverView extends View implements Handler.Callback {
 		for (int i=0; i <= 2 ; i++) {
 			bitmap = snapshot ? mBitmapBucket.getSnapshot(i) : mBitmapBucket.getBitmap(i);
 			if (bitmap != null && scrollX + width > x && scrollX < x + width) {
-				final int xOffset = (width - bitmap.getWidth()) / 2;
-				final int yOffset = (int)(height - bitmap.getHeight()) / 2;
-				canvas.drawBitmap(bitmap, x + xOffset - scrollX, yOffset, null);
+				if (bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
+					// Scale the cover bitmap to fill the page (centre-crop). The
+					// generated bitmap carries a small transparent slack margin for
+					// the swipe animation; drawing it stretched edge-to-edge removes
+					// the dark inner frame around the album art.
+					final float scale = Math.max((float) width / bitmap.getWidth(),
+							(float) height / bitmap.getHeight());
+					final float dstW = bitmap.getWidth() * scale;
+					final float dstH = bitmap.getHeight() * scale;
+					final float left = x - scrollX + (width - dstW) / 2f;
+					final float top = (height - dstH) / 2f;
+					mDstRect.set(left, top, left + dstW, top + dstH);
+					canvas.drawBitmap(bitmap, null, mDstRect, null);
+				}
 			}
 			x += width;
 		}

@@ -110,13 +110,22 @@ public final class CoverClient {
 		String al = AioHttp.safeName(album);
 		String ar = AioHttp.safeName(artist);
 		String ti = AioHttp.safeName(title);
+		Throwable lastError = null;
 
 		if (!al.isEmpty()) {
 			String q = "releasegroup:\"" + esc(al) + "\"";
 			if (!ar.isEmpty()) q += " AND artist:\"" + esc(ar) + "\"";
-			searchReleaseGroups(q, map);
+			try {
+				searchReleaseGroups(q, map);
+			} catch (Throwable t) {
+				lastError = t;
+			}
 			if (map.isEmpty() && !ar.isEmpty()) {
-				searchReleaseGroups("releasegroup:\"" + esc(al) + "\"", map);
+				try {
+					searchReleaseGroups("releasegroup:\"" + esc(al) + "\"", map);
+				} catch (Throwable t) {
+					lastError = t;
+				}
 			}
 		}
 		if (map.size() < 4 && !ti.isEmpty()) {
@@ -126,7 +135,14 @@ public final class CoverClient {
 				searchRecordingsForGroups(q, map, ar);
 			} catch (Throwable t) {
 				// keep release-group results even if the recording search fails
+				if (lastError == null) lastError = t;
 			}
+		}
+		// Only surface an error when we could not produce any result at all;
+		// otherwise the picker still shows what we have.
+		if (map.isEmpty() && lastError != null) {
+			throw lastError instanceof Exception ? (Exception) lastError
+					: new Exception(lastError.getMessage() == null ? lastError.toString() : lastError.getMessage());
 		}
 		return new ArrayList<>(map.values());
 	}
