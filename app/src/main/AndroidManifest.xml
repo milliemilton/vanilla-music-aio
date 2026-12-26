@@ -69,6 +69,11 @@ THE SOFTWARE.
 			</intent-filter>
 		</activity>
 		<activity
+			android:name="LibrarySheetActivity"
+			android:theme="@style/AioSheetActivity"
+			android:launchMode="singleTop"
+			android:exported="false" />
+		<activity
 			android:name="LibraryActivity"
 			android:theme="@style/Library"
 			android:exported="true"

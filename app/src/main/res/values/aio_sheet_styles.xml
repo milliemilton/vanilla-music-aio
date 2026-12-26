@@ -5,6 +5,13 @@
 		<item name="android:windowNoTitle">true</item>
 	</style>
 
+	<style name="AioSheetActivity" parent="@android:style/Theme.Material.NoActionBar">
+		<item name="android:windowIsTranslucent">true</item>
+		<item name="android:windowBackground">@android:color/transparent</item>
+		<item name="android:backgroundDimEnabled">false</item>
+		<item name="android:windowAnimationStyle">@style/AioSheetAnimation</item>
+	</style>
+
 	<style name="AioSheetWindow">
 		<item name="android:windowIsTranslucent">true</item>
 		<item name="android:windowBackground">@android:color/transparent</item>

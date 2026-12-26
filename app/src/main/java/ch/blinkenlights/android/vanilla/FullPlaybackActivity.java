@@ -488,7 +488,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	}
 
 	private void openLibrarySheet(int tabType, String folder) {
-		Intent intent = new Intent(this, LibraryActivity.class);
+		Intent intent = new Intent(this, LibrarySheetActivity.class);
 		intent.putExtra(LibraryActivity.EXTRA_SHEET, true);
 		intent.putExtra(LibraryActivity.EXTRA_SHEET_TAB, tabType);
 		if (folder != null) {
@@ -1079,7 +1079,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			openLibrarySheet(MediaUtils.TYPE_FILE, null);
 			break;
 		case MENU_SEARCH_LIBRARY: {
-			Intent intent = new Intent(this, LibraryActivity.class);
+			Intent intent = new Intent(this, LibrarySheetActivity.class);
 			intent.putExtra(LibraryActivity.EXTRA_SHEET, true);
 			intent.putExtra("launch_search", true);
 			startActivity(intent);
@@ -1220,7 +1220,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	@Override
 	public boolean onSearchRequested()
 	{
-		Intent intent = new Intent(this, LibraryActivity.class);
+		Intent intent = new Intent(this, LibrarySheetActivity.class);
 		intent.putExtra(LibraryActivity.EXTRA_SHEET, true);
 		intent.putExtra("launch_search", true);
 		startActivity(intent);
@@ -1254,7 +1254,7 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	 */
 	@Override
 	public void openLibrary(Song song, int type) {
-		Intent intent = new Intent(this, LibraryActivity.class);
+		Intent intent = new Intent(this, LibrarySheetActivity.class);
 		intent.putExtra(LibraryActivity.EXTRA_SHEET, true);
 		int tab = -1;
 		if (song != null) {

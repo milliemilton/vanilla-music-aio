@@ -269,6 +269,10 @@ public class LibraryActivity
 
 		loadLimiterIntent(getIntent());
 
+		if (mSheetMode) {
+			setupSheetHeader(pager);
+		}
+
 		IntentFilter coverFilter = new IntentFilter(ch.blinkenlights.android.vanilla.aio.AioTools.ACTION_COVER_CHANGED);
 		if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
 			registerReceiver(mCoverReceiver, coverFilter, Context.RECEIVER_NOT_EXPORTED);
@@ -305,7 +309,10 @@ public class LibraryActivity
 			int bottom = Math.max(bars.bottom, ime.bottom);
 			ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) card.getLayoutParams();
 			int newTop = bars.top + extraTop;
-			if (lp.topMargin != newTop) {
+			// queue-sized drawer, full height while the keyboard is up
+			int height = ime.bottom > 0 ? ViewGroup.LayoutParams.MATCH_PARENT : Math.round(getResources().getDisplayMetrics().heightPixels * 0.62f); // same as the queue
+			if (lp.topMargin != newTop || lp.height != height) {
+				lp.height = height;
 				lp.topMargin = newTop;
 				card.setLayoutParams(lp);
 			}
@@ -318,6 +325,35 @@ public class LibraryActivity
 	/**
 	 * Applies the four-mode theme palette to the drawer chrome.
 	 */
+	/** Gives the drawer the queue drawer's look: title and close button, no tabs or bottom bar. */
+	private void setupSheetHeader(final androidx.viewpager.widget.ViewPager pager) {
+		final android.widget.TextView title = (android.widget.TextView) findViewById(R.id.aio_sheet_title);
+		mVanillaTabLayout.setVisibility(View.GONE);
+		final View bottom = findViewById(R.id.sliding_view);
+		bottom.setVisibility(View.GONE);
+		title.setText(mPagerAdapter.getPageTitle(pager.getCurrentItem()));
+		pager.addOnPageChangeListener(new androidx.viewpager.widget.ViewPager.SimpleOnPageChangeListener() {
+			@Override
+			public void onPageSelected(int position) {
+				title.setText(mPagerAdapter.getPageTitle(position));
+			}
+		});
+		findViewById(R.id.aio_sheet_close).setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dismissSheet();
+			}
+		});
+		findViewById(R.id.aio_sheet_search).setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				// the search box lives in the bottom bar
+				bottom.setVisibility(View.VISIBLE);
+				mBottomBarControls.showSearch(true);
+			}
+		});
+	}
+
 	private void applySheetPalette() {
 		final int drawer = ThemeMode.drawerBackground(this);
 		final int primary = ThemeMode.textPrimary(this);
@@ -331,6 +367,8 @@ public class LibraryActivity
 			bg.setCornerRadii(new float[] { r, r, r, r, 0, 0, 0, 0 });
 			card.setBackground(bg);
 		}
+		android.widget.TextView sheetTitle = (android.widget.TextView) findViewById(R.id.aio_sheet_title);
+		if (sheetTitle != null) sheetTitle.setTextColor(primary);
 		View handle = findViewById(R.id.aio_sheet_handle);
 		if (handle != null) handle.setBackgroundColor(divider);
 		View dividerView = findViewById(R.id.aio_sheet_divider);

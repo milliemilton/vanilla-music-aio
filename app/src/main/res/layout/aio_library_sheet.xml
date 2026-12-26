@@ -13,7 +13,7 @@
 		android:id="@+id/aio_sheet_scrim"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:background="#73000000"
+		android:background="#99000000"
 		android:clickable="true"
 		android:focusable="true" />
 
@@ -26,7 +26,44 @@
 		android:elevation="16dp"
 		android:orientation="vertical">
 
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="52dp"
+			android:gravity="center_vertical"
+			android:paddingStart="18dp"
+			android:paddingEnd="6dp">
+
+			<TextView
+				android:id="@+id/aio_sheet_title"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:maxLines="1"
+				android:ellipsize="end"
+				android:textSize="16sp"
+				android:textStyle="bold" />
+
+			<ImageButton
+				android:id="@+id/aio_sheet_search"
+				android:layout_width="44dp"
+				android:layout_height="44dp"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/aio_menu_search_library"
+				android:scaleType="fitCenter"
+				android:src="@drawable/aio_ic_sheet_search" />
+
+			<ImageButton
+				android:id="@+id/aio_sheet_close"
+				android:layout_width="44dp"
+				android:layout_height="44dp"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/aio_close"
+				android:scaleType="fitCenter"
+				android:src="@drawable/aio_ic_close" />
+		</LinearLayout>
+
 		<View
+			android:visibility="gone"
 			android:id="@+id/aio_sheet_handle"
 			android:layout_width="36dp"
 			android:layout_height="4dp"
