@@ -562,6 +562,30 @@ public final class SongTimeline {
 	 *
 	 * @param delta The offset from the current position. Must be -1, 0, or 1.
 	 */
+	/** Re-reads the tags of every queued copy of path, returns one of them or null. */
+	public Song reloadSong(Context context, String path) {
+		Cursor cursor = MediaLibrary.queryLibrary(context, MediaLibrary.VIEW_SONGS_ALBUMS_ARTISTS,
+			Song.FILLED_PROJECTION, MediaLibrary.SongColumns.PATH + "=?", new String[] {path}, null);
+		if (cursor == null) return null;
+		Song found = null;
+		try {
+			if (cursor.moveToFirst()) {
+				synchronized (this) {
+					for (Song song : mSongs) {
+						if (song != null && path.equals(song.path)) {
+							song.flags &= ~Song.FLAG_NO_COVER;
+							song.populate(cursor);
+							found = song;
+						}
+					}
+				}
+			}
+		} finally {
+			cursor.close();
+		}
+		return found;
+	}
+
 	public Song getSong(int delta)
 	{
 		if (delta < -1 || delta > 1) {

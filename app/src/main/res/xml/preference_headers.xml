@@ -21,39 +21,55 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 -->
 <preference-headers xmlns:android="http://schemas.android.com/apk/res/android">
+	<header android:title="@string/aio_set_playback" />
 	<header
 		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$AudioFragment"
-		android:title="@string/audio" />
+		android:title="@string/audio"
+		android:summary="@string/aio_sum_audio" />
 	<header
 		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$PlaybackFragment"
-		android:title="@string/playback_screen" />
-	<header
-		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$LibraryFragment"
-		android:title="@string/library_screen" />
+		android:title="@string/playback_screen"
+		android:summary="@string/aio_sum_playback" />
 	<header
 		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$NotificationsFragment"
-		android:title="@string/notifications" />
+		android:title="@string/notifications"
+		android:summary="@string/aio_sum_notify" />
 	<header
 		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$ShakeFragment"
-		android:title="@string/accelerometer_shake" />
+		android:title="@string/accelerometer_shake"
+		android:summary="@string/aio_sum_shake" />
+	<header android:title="@string/aio_set_library" />
 	<header
-		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$CoverArtFragment"
-		android:title="@string/cover_art" />
-	<header
-		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$AioFragment"
-		android:title="@string/aio_preferences_title" />
-	<header
-		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$MiscFragment"
-		android:title="@string/misc_features" />
+		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$LibraryFragment"
+		android:title="@string/library_screen"
+		android:summary="@string/aio_sum_libscreen" />
 	<header
 		android:fragment="ch.blinkenlights.android.vanilla.PreferencesMediaLibrary"
-		android:title="@string/media_library" />
+		android:title="@string/media_library"
+		android:summary="@string/aio_sum_media" />
 	<header
 		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$PlaylistFragment"
-		android:title="@string/playlists" />
+		android:title="@string/playlists"
+		android:summary="@string/aio_sum_playlists" />
+	<header android:title="@string/aio_set_look" />
 	<header
 		android:fragment="ch.blinkenlights.android.vanilla.PreferencesTheme"
-		android:title="@string/theme" />
+		android:title="@string/theme"
+		android:summary="@string/aio_sum_theme" />
+	<header
+		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$CoverArtFragment"
+		android:title="@string/cover_art"
+		android:summary="@string/aio_sum_cover" />
+	<header android:title="@string/aio_set_extras" />
+	<header
+		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$AioFragment"
+		android:title="@string/aio_preferences_title"
+		android:summary="@string/aio_sum_addons" />
+	<header
+		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$MiscFragment"
+		android:title="@string/misc_features"
+		android:summary="@string/aio_sum_misc" />
+	<header android:title="@string/aio_set_support" />
 	<header
 		android:fragment="ch.blinkenlights.android.vanilla.PreferencesActivity$HelpFragment"
 		android:title="@string/help" />

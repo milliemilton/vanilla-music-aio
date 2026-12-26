@@ -122,6 +122,12 @@ public class MediaScanner implements Handler.Callback {
 	 * Performs a 'fast' scan by checking the native and our own
 	 * library for new and changed files
 	 */
+	/** Re-reads one file, then runs done on the scanner thread. */
+	void inspectFile(File file, Runnable done) {
+		mHandler.sendMessage(mHandler.obtainMessage(MSG_SCAN_RPC, RPC_INSPECT_FILE, 0, file));
+		mHandler.post(done); // queued behind the inspection
+	}
+
 	public void startNormalScan() {
 		setNativeLastMtime(MTIME_DIRTY);
 		mScanPlan.addNextStep(RPC_NATIVE_VRFY, null)

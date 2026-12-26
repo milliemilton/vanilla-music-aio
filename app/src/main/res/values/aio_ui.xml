@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="aio_group_add">Add to</string>
+	<string name="aio_group_goto">Go to</string>
+	<string name="aio_group_edit">Edit</string>
+	<string name="aio_group_queue">Queue and sharing</string>
+	<string name="aio_group_app">App</string>
+	<string name="aio_shuffle">Change shuffle mode</string>
+	<string name="aio_nav_playing">Playing</string>
+	<string name="aio_nav_tracks">Tracks</string>
+	<string name="aio_nav_albums">Albums</string>
+	<string name="aio_nav_artists">Artists</string>
+	<string name="aio_nav_playlists">Playlists</string>
+	<string name="aio_set_playback">Playback</string>
+	<string name="aio_set_library">Library</string>
+	<string name="aio_set_look">Appearance</string>
+	<string name="aio_set_extras">Extras</string>
+	<string name="aio_set_support">Support</string>
+	<string name="aio_sum_audio">Sound and output options</string>
+	<string name="aio_sum_playback">Now Playing layout and gestures</string>
+	<string name="aio_sum_notify">Notification behaviour</string>
+	<string name="aio_sum_shake">Actions when you shake the phone</string>
+	<string name="aio_sum_libscreen">Tabs and browsing</string>
+	<string name="aio_sum_media">Folders and scanning</string>
+	<string name="aio_sum_playlists">Playlist options</string>
+	<string name="aio_sum_theme">Colors and light or dark mode</string>
+	<string name="aio_sum_cover">Where artwork comes from</string>
+	<string name="aio_sum_addons">Tags, lyrics and online fetching</string>
+	<string name="aio_sum_misc">Other options</string>
+	<string name="aio_search_title">Title</string>
+	<string name="aio_search_artist">Artist</string>
+	<string name="aio_search_album">Album</string>
+	<string name="aio_search_again">Search</string>
+	<string name="aio_search_google">Google</string>
+	<string name="aio_pick_image">Gallery / files</string>
+	<string name="aio_pick_source">Your image</string>
+	<string name="aio_pick_failed">Could not read that image</string>
+	<string name="aio_no_app">No app can do that</string>
+</resources>

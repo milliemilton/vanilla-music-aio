@@ -18,6 +18,13 @@ package ch.blinkenlights.android.vanilla.aio;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.widget.EditText;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -130,10 +137,136 @@ public class CoverPickerActivity extends Activity {
 		mApply.setOnClickListener(v -> applySelected());
 		mSaveFolder.setOnClickListener(v -> saveFolderJpg());
 
+		addSearchControls();
 		loadCandidates();
 	}
 
+	private static final int REQUEST_PICK_IMAGE = 7301;
+	private static final int MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+	private int mSearchGen;
+
+	/** Editable search terms, Google Images and gallery/file picking, above the grid. */
+	private void addSearchControls() {
+		ViewGroup content = findViewById(android.R.id.content);
+		View root = content.getChildAt(0);
+		content.removeView(root);
+		LinearLayout box = new LinearLayout(this);
+		box.setOrientation(LinearLayout.VERTICAL);
+		int pad = AioPrefs.dp(this, 12);
+		box.setPadding(pad, 0, pad, 0);
+		final EditText title = addField(box, R.string.aio_search_title, mTitle);
+		final EditText artist = addField(box, R.string.aio_search_artist, mArtist);
+		final EditText album = addField(box, R.string.aio_search_album, mAlbum);
+		LinearLayout row = new LinearLayout(this);
+		addButton(row, R.string.aio_search_again, v -> {
+			if (mBusy) return;
+			readTerms(title, artist, album);
+			mItems.clear();
+			mSelected = -1;
+			mAdapter.notifyDataSetChanged();
+			loadCandidates();
+		});
+		addButton(row, R.string.aio_search_google, v -> {
+			readTerms(title, artist, album);
+			String query = (mArtist + " " + (mAlbum.isEmpty() ? mTitle : mAlbum) + " album cover").trim();
+			try {
+				startActivity(new Intent(Intent.ACTION_VIEW,
+						Uri.parse("https://www.google.com/search?tbm=isch&q=" + Uri.encode(query))));
+			} catch (ActivityNotFoundException e) {
+				Toast.makeText(this, R.string.aio_no_app, Toast.LENGTH_LONG).show();
+			}
+		});
+		addButton(row, R.string.aio_pick_image, v -> {
+			Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+			pick.setType("image/*");
+			pick.addCategory(Intent.CATEGORY_OPENABLE);
+			try {
+				startActivityForResult(Intent.createChooser(pick, getString(R.string.aio_pick_image)), REQUEST_PICK_IMAGE);
+			} catch (ActivityNotFoundException e) {
+				Toast.makeText(this, R.string.aio_no_app, Toast.LENGTH_LONG).show();
+			}
+		});
+		box.addView(row);
+		box.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+		setContentView(box);
+	}
+
+	private EditText addField(LinearLayout parent, int hint, String value) {
+		EditText field = new EditText(this);
+		field.setHint(hint);
+		field.setSingleLine(true);
+		field.setText(value);
+		parent.addView(field);
+		return field;
+	}
+
+	private void addButton(LinearLayout row, int label, View.OnClickListener listener) {
+		Button button = new Button(this);
+		button.setText(label);
+		button.setAllCaps(false);
+		button.setOnClickListener(listener);
+		row.addView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+	}
+
+	private void readTerms(EditText title, EditText artist, EditText album) {
+		mTitle = title.getText().toString().trim();
+		mArtist = artist.getText().toString().trim();
+		mAlbum = album.getText().toString().trim();
+	}
+
+	private void addPickedImage(final Uri uri) {
+		mPool.execute(() -> {
+			byte[] data = null;
+			int[] size = null;
+			try (InputStream in = getContentResolver().openInputStream(uri)) {
+				ByteArrayOutputStream out = new ByteArrayOutputStream();
+				byte[] buf = new byte[16384];
+				int n;
+				while ((n = in.read(buf)) != -1) {
+					if (out.size() + n > MAX_IMAGE_BYTES) throw new IOException("Image too large");
+					out.write(buf, 0, n);
+				}
+				data = out.toByteArray();
+				boolean jpeg = data.length > 2 && data[0] == (byte) 0xFF && data[1] == (byte) 0xD8;
+				boolean png = data.length > 2 && data[0] == (byte) 0x89 && data[1] == 'P';
+				if (!jpeg && !png) {
+					// players expect JPEG or PNG inside tags
+					Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length);
+					ByteArrayOutputStream converted = new ByteArrayOutputStream();
+					bitmap.compress(Bitmap.CompressFormat.JPEG, 92, converted);
+					data = converted.toByteArray();
+				}
+				size = LocalLyrics.imageDimensions(data);
+			} catch (Throwable t) {
+				data = null;
+			}
+			final byte[] image = data;
+			final int[] wh = size;
+			mMain.post(() -> {
+				if (mDead.get() || isFinishing()) return;
+				if (image == null || wh == null || wh[0] <= 0) {
+					Toast.makeText(this, R.string.aio_pick_failed, Toast.LENGTH_LONG).show();
+					return;
+				}
+				CoverClient.Candidate c = new CoverClient.Candidate();
+				c.source = getString(R.string.aio_pick_source);
+				c.title = c.source;
+				c.artist = c.year = c.type = "";
+				c.image = c.embedded = image;
+				c.width = wh[0];
+				c.height = wh[1];
+				mItems.add(0, c);
+				mSelected = 0;
+				mAdapter.notifyDataSetChanged();
+				mLoading.setVisibility(View.GONE);
+				mGrid.setVisibility(View.VISIBLE);
+			});
+		});
+	}
+
 	private void loadCandidates() {
+		final int gen = ++mSearchGen;
+		final String title = mTitle, artist = mArtist, album = mAlbum;
 		mLoading.setVisibility(View.VISIBLE);
 		mStatus.setText(R.string.aio_cover_searching);
 		mGrid.setVisibility(View.INVISIBLE);
@@ -160,7 +293,7 @@ public class CoverPickerActivity extends Activity {
 			} catch (Throwable ignored) {
 			}
 			mMain.post(() -> {
-				if (mDead.get() || isFinishing()) return;
+				if (mDead.get() || isFinishing() || gen != mSearchGen) return;
 				if (!embedded.isEmpty()) {
 					mItems.addAll(embedded);
 					mSelected = 0;
@@ -174,7 +307,7 @@ public class CoverPickerActivity extends Activity {
 			List<CoverClient.Candidate> found = null;
 			String error = null;
 			try {
-				found = CoverClient.search(mTitle, mArtist, mAlbum);
+				found = CoverClient.search(title, artist, album);
 			} catch (Throwable t) {
 				error = t.getMessage() == null ? t.toString() : t.getMessage();
 			}
@@ -182,7 +315,7 @@ public class CoverPickerActivity extends Activity {
 			final String err = error;
 			if (err != null) {
 				mMain.post(() -> {
-					if (mDead.get() || isFinishing()) return;
+					if (mDead.get() || isFinishing() || gen != mSearchGen) return;
 					String msg = getString(R.string.aio_cover_error, err);
 					setSearchStatus(msg);
 					if (mItems.isEmpty()) {
@@ -194,7 +327,7 @@ public class CoverPickerActivity extends Activity {
 			}
 			if (list == null || list.isEmpty()) {
 				mMain.post(() -> {
-					if (mDead.get() || isFinishing()) return;
+					if (mDead.get() || isFinishing() || gen != mSearchGen) return;
 					setSearchStatus(getString(R.string.aio_cover_none));
 					if (mItems.isEmpty()) {
 						mLoading.setVisibility(View.VISIBLE);
@@ -219,7 +352,7 @@ public class CoverPickerActivity extends Activity {
 							c.height = wh[1];
 							c.embedded = null;
 							mMain.post(() -> {
-								if (mDead.get() || isFinishing()) return;
+								if (mDead.get() || isFinishing() || gen != mSearchGen) return;
 								added.incrementAndGet();
 								mItems.add(c);
 								if (mSelected < 0) mSelected = 0;
@@ -232,7 +365,7 @@ public class CoverPickerActivity extends Activity {
 					}
 					if (remaining.decrementAndGet() <= 0) {
 						mMain.post(() -> {
-							if (mDead.get() || isFinishing()) return;
+							if (mDead.get() || isFinishing() || gen != mSearchGen) return;
 							if (added.get() == 0) {
 								setSearchStatus(getString(R.string.aio_cover_none));
 								if (mItems.isEmpty()) {
@@ -384,7 +517,7 @@ public class CoverPickerActivity extends Activity {
 						mSaveFolder.setEnabled(true);
 						if (success) {
 							Toast.makeText(CoverPickerActivity.this, R.string.aio_cover_folder_saved, Toast.LENGTH_SHORT).show();
-							AioTools.notifyCoverChanged(CoverPickerActivity.this, mAudioFile, -1);
+							AioTools.notifyCoverChanged(CoverPickerActivity.this, null, -1);
 						} else {
 							Toast.makeText(CoverPickerActivity.this,
 									getString(R.string.aio_save_failed, message == null ? "" : message), Toast.LENGTH_LONG).show();
@@ -407,6 +540,12 @@ public class CoverPickerActivity extends Activity {
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		if (mWriter != null && mWriter.onActivityResult(requestCode, resultCode, data)) {
+			return;
+		}
+		if (requestCode == REQUEST_PICK_IMAGE) {
+			if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+				addPickedImage(data.getData());
+			}
 			return;
 		}
 		super.onActivityResult(requestCode, resultCode, data);

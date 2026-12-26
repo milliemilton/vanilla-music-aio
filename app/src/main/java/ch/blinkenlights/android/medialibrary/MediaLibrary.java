@@ -256,6 +256,11 @@ public class MediaLibrary  {
 	 * @param forceFull starts a full / slow scan if true
 	 * @param drop drop the existing library if true
 	 */
+	public static void rescanFile(Context context, java.io.File file, Runnable done) {
+		getBackend(context); // also initializes sScanner
+		sScanner.inspectFile(file, done);
+	}
+
 	public static void startLibraryScan(Context context, boolean forceFull, boolean drop) {
 		MediaLibraryBackend backend = getBackend(context); // also initialized sScanner
 		if (drop) {

@@ -31,7 +31,7 @@ public final class AioHttp {
 
 	private AioHttp() {}
 
-	public static final String USER_AGENT = "VanillaMusicAIO/1.4.1-aio (https://github.com/milliemilton/vanilla-music-aio)";
+	public static final String USER_AGENT = "VanillaMusicAIO/1.4.6-aio (https://github.com/milliemilton/vanilla-music-aio)";
 
 	public static String urlEncode(String s) {
 		try {
@@ -80,7 +80,7 @@ public final class AioHttp {
 						String ra = conn.getHeaderField("Retry-After");
 						if (ra != null) {
 							try {
-								wait = Math.max(500, Long.parseLong(ra.trim()) * 1000L);
+								wait = Math.min(30000, Math.max(500, Long.parseLong(ra.trim()) * 1000L));
 							} catch (Throwable ignored) {
 							}
 						}
@@ -88,7 +88,9 @@ public final class AioHttp {
 						conn = null;
 						try {
 							Thread.sleep(wait);
-						} catch (InterruptedException ignored) {
+						} catch (InterruptedException e) {
+							Thread.currentThread().interrupt();
+							throw new IOException("Interrupted", e);
 						}
 						retry = true;
 						break;
@@ -102,6 +104,9 @@ public final class AioHttp {
 						byte[] buf = new byte[8192];
 						int n;
 						while ((n = in.read(buf)) != -1) {
+							if (out.size() + n > 20 * 1024 * 1024) {
+								throw new IOException("Response too large: " + current);
+							}
 							out.write(buf, 0, n);
 						}
 						return out.toByteArray();

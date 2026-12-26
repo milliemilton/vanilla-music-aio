@@ -280,9 +280,21 @@ public final class AioStorage {
 			}
 			if (target.exists()) {
 				if (!tmp.renameTo(target)) {
+					File bak = File.createTempFile("aio-bak", null);
+					try (InputStream in = new FileInputStream(target); OutputStream os = new FileOutputStream(bak)) {
+						copy(in, os);
+					}
 					try (FileOutputStream fos = new FileOutputStream(target, false)) {
 						writeAll(p, fos);
+						fos.getFD().sync();
+					} catch (IOException e) {
+						try (InputStream in = new FileInputStream(bak); OutputStream os = new FileOutputStream(target)) {
+							copy(in, os);
+						}
+						bak.delete(); // only reached if the restore worked
+						throw e;
 					}
+					bak.delete();
 					//noinspection ResultOfMethodCallIgnored
 					tmp.delete();
 				}
@@ -300,7 +312,41 @@ public final class AioStorage {
 		}
 	}
 
+	/** Overwrites uri, restoring the previous content if the write fails. */
 	private static boolean writeToUri(ContentResolver cr, Uri uri, Pending p) {
+		File bak;
+		try {
+			bak = File.createTempFile("aio-bak", null);
+			try (InputStream in = cr.openInputStream(uri); OutputStream os = new FileOutputStream(bak)) {
+				copy(in, os);
+			}
+		} catch (Throwable t) {
+			Log.w(TAG, "No backup possible, not overwriting " + uri, t);
+			return false;
+		}
+		boolean ok = rawWrite(cr, uri, p);
+		if (ok) {
+			try (InputStream in = cr.openInputStream(uri)) {
+				byte[] buf = new byte[16384];
+				long total = 0;
+				int n;
+				while ((n = in.read(buf)) != -1) total += n;
+				ok = total == length(p);
+			} catch (Throwable t) {
+				ok = false;
+			}
+		}
+		if (!ok) {
+			Pending restore = new Pending();
+			restore.source = bak;
+			// keep the backup on disk if restoring fails too
+			if (!rawWrite(cr, uri, restore)) return false;
+		}
+		bak.delete();
+		return ok;
+	}
+
+	private static boolean rawWrite(ContentResolver cr, Uri uri, Pending p) {
 		try {
 			OutputStream os = null;
 			try {
@@ -428,7 +474,7 @@ public final class AioStorage {
 			path = file.getCanonicalPath();
 		} catch (IOException ignored) {
 		}
-		if (!path.startsWith(prefix)) return null;
+		if (!path.equals(prefix) && !path.startsWith(prefix + "/")) return null;
 		String rest = path.substring(prefix.length());
 		if (rest.startsWith("/")) rest = rest.substring(1);
 		if (rest.isEmpty()) return new String[0];

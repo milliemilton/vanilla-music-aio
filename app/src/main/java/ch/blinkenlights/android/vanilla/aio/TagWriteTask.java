@@ -19,6 +19,8 @@ package ch.blinkenlights.android.vanilla.aio;
 import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
+import ch.blinkenlights.android.medialibrary.MediaLibrary;
+import ch.blinkenlights.android.vanilla.PlaybackService;
 
 import org.jaudiotagger.tag.FieldKey;
 
@@ -32,6 +34,7 @@ import java.util.concurrent.Executors;
  * to replace the original safely.
  */
 public final class TagWriteTask {
+
 
 	private TagWriteTask() {}
 
@@ -53,8 +56,7 @@ public final class TagWriteTask {
 		EXEC.execute(new Runnable() {
 			@Override
 			public void run() {
-				final long previousAlbumId = AioTools.lookupAlbumId(app, original.getAbsolutePath());
-				File work = null;
+								File work = null;
 				try {
 					work = TagIO.makeWorkCopy(app, original);
 					TagIO.writeTags(work, fields, upgradeId3v2, artwork);
@@ -71,7 +73,20 @@ public final class TagWriteTask {
 										AioStorage.scan(app, original);
 										// Cover caches (memory + disk), Now Playing, the library
 										// drawer and widgets must pick up the new artwork at once.
-										AioTools.notifyCoverChanged(app, original, previousAlbumId);
+										// The app keeps its own library: rescan, then refresh the queue and covers.
+										MediaLibrary.rescanFile(app, original, new Runnable() {
+											@Override
+											public void run() {
+												MAIN.post(new Runnable() {
+													@Override
+													public void run() {
+														// null file: drop all cover caches, the ids just changed
+														AioTools.notifyCoverChanged(app, null, -1);
+														PlaybackService.reloadSong(original.getAbsolutePath());
+													}
+												});
+											}
+										});
 									}
 									if (cb != null) cb.onDone(success, message);
 								}

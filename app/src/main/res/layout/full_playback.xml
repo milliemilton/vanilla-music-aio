@@ -150,6 +150,16 @@
 			android:paddingEnd="16dp">
 
 			<ImageButton
+				android:id="@+id/aio_shuffle"
+				android:layout_width="0dp"
+				android:layout_height="48dp"
+				android:layout_weight="1"
+				android:background="?android:attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/aio_shuffle"
+				android:scaleType="centerInside"
+				android:src="@drawable/aio_ic_shuffle" />
+
+			<ImageButton
 				android:id="@+id/end_action"
 				android:layout_width="0dp"
 				android:layout_height="44dp"
@@ -217,7 +227,9 @@
 			<ScrollView
 				android:id="@+id/aio_lp_scroll"
 				android:layout_width="match_parent"
-				android:layout_height="96dp"
+				android:layout_height="108dp"
+				android:requiresFadingEdge="vertical"
+				android:fadingEdgeLength="32dp"
 				android:clipToPadding="false"
 				android:fadeScrollbars="true"
 				android:fillViewport="true"
@@ -290,7 +302,7 @@
 				<FrameLayout
 					android:id="@+id/nav_home"
 					android:layout_width="0dp"
-					android:layout_height="44dp"
+					android:layout_height="56dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
@@ -300,14 +312,22 @@
 						android:id="@+id/nav_home_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
-						android:layout_gravity="center"
+						android:layout_gravity="top|center_horizontal"
+						android:layout_marginTop="8dp"
 						android:src="@drawable/aio_ic_home" />
+					<TextView
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_gravity="bottom|center_horizontal"
+						android:paddingBottom="6dp"
+						android:text="@string/aio_nav_playing"
+						android:textSize="11sp" />
 				</FrameLayout>
 
 				<FrameLayout
 					android:id="@+id/nav_songs"
 					android:layout_width="0dp"
-					android:layout_height="44dp"
+					android:layout_height="56dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
@@ -317,14 +337,22 @@
 						android:id="@+id/nav_songs_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
-						android:layout_gravity="center"
+						android:layout_gravity="top|center_horizontal"
+						android:layout_marginTop="8dp"
 						android:src="@drawable/aio_ic_songs" />
+					<TextView
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_gravity="bottom|center_horizontal"
+						android:paddingBottom="6dp"
+						android:text="@string/aio_nav_tracks"
+						android:textSize="11sp" />
 				</FrameLayout>
 
 				<FrameLayout
 					android:id="@+id/nav_albums"
 					android:layout_width="0dp"
-					android:layout_height="44dp"
+					android:layout_height="56dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
@@ -334,14 +362,22 @@
 						android:id="@+id/nav_albums_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
-						android:layout_gravity="center"
+						android:layout_gravity="top|center_horizontal"
+						android:layout_marginTop="8dp"
 						android:src="@drawable/aio_ic_albums" />
+					<TextView
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_gravity="bottom|center_horizontal"
+						android:paddingBottom="6dp"
+						android:text="@string/aio_nav_albums"
+						android:textSize="11sp" />
 				</FrameLayout>
 
 				<FrameLayout
 					android:id="@+id/nav_artists"
 					android:layout_width="0dp"
-					android:layout_height="44dp"
+					android:layout_height="56dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
@@ -351,14 +387,22 @@
 						android:id="@+id/nav_artists_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
-						android:layout_gravity="center"
+						android:layout_gravity="top|center_horizontal"
+						android:layout_marginTop="8dp"
 						android:src="@drawable/aio_ic_artists" />
+					<TextView
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_gravity="bottom|center_horizontal"
+						android:paddingBottom="6dp"
+						android:text="@string/aio_nav_artists"
+						android:textSize="11sp" />
 				</FrameLayout>
 
 				<FrameLayout
 					android:id="@+id/nav_playlists"
 					android:layout_width="0dp"
-					android:layout_height="44dp"
+					android:layout_height="56dp"
 					android:layout_weight="1"
 					android:background="?android:attr/selectableItemBackgroundBorderless"
 					android:clickable="true"
@@ -368,8 +412,16 @@
 						android:id="@+id/nav_playlists_icon"
 						android:layout_width="24dp"
 						android:layout_height="24dp"
-						android:layout_gravity="center"
+						android:layout_gravity="top|center_horizontal"
+						android:layout_marginTop="8dp"
 						android:src="@drawable/aio_ic_playlists" />
+					<TextView
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_gravity="bottom|center_horizontal"
+						android:paddingBottom="6dp"
+						android:text="@string/aio_nav_playlists"
+						android:textSize="11sp" />
 				</FrameLayout>
 			</LinearLayout>
 		</LinearLayout>

@@ -235,6 +235,12 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 		mSubtitle = (TextView) findViewById(R.id.aio_subtitle);
 
 		mFavoriteButton = (ImageButton) findViewById(R.id.aio_favorite);
+		findViewById(R.id.aio_shuffle).setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				performAction(Action.Shuffle);
+			}
+		});
 		mFavoriteButton.setOnClickListener(this);
 
 		mLyricsPreview = findViewById(R.id.aio_lyrics_preview);
@@ -438,6 +444,11 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	}
 
 	private void updateRepeatTint() {
+		// teal while any shuffle mode is on
+		ImageButton shuffle = (ImageButton) findViewById(R.id.aio_shuffle);
+		if (shuffle != null) {
+			shuffle.setColorFilter(PlaybackService.shuffleMode(mState) > 0 ? ThemeMode.ACCENT : ThemeMode.textSecondary(this));
+		}
 		ImageView end = (ImageView) findViewById(R.id.end_action);
 		if (end == null) return;
 		int finish = PlaybackService.finishAction(mState);
@@ -901,63 +912,96 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 	// Overflow menu (custom, since the ActionBar is hidden)
 	// ------------------------------------------------------------------
 
-	private void addMenuEntry(List<String> labels, List<Integer> ids, String label, int id) {
-		labels.add(label);
-		ids.add(id);
-	}
-
 	private void showOverflowMenu() {
-		final List<String> labels = new ArrayList<String>();
-		final List<Integer> ids = new ArrayList<Integer>();
 		final Song song = mCurrentSong;
+		LinearLayout sheet = new LinearLayout(this);
+		sheet.setOrientation(LinearLayout.VERTICAL);
+		int pad = dp(16);
+		sheet.setPadding(pad, pad, pad, pad);
+		ScrollView scroll = new ScrollView(this);
+		scroll.addView(sheet);
+		final AlertDialog dialog = new AlertDialog.Builder(this).setView(scroll).create();
 
 		if (song != null) {
-			addMenuEntry(labels, ids, getString(R.string.aio_tag_editor), MENU_TAG_EDITOR);
-			addMenuEntry(labels, ids, getString(R.string.aio_fetch_lyrics), MENU_FETCH_LYRICS);
-			addMenuEntry(labels, ids, getString(R.string.aio_fetch_cover), MENU_FETCH_COVER);
-			addMenuEntry(labels, ids, getString(R.string.aio_fetch_metadata), MENU_FETCH_METADATA);
-			addMenuEntry(labels, ids, getString(R.string.add_to_playlist), MENU_ADD_TO_PLAYLIST);
-			addMenuEntry(labels, ids, getString(R.string.share), MENU_SHARE);
-			addMenuEntry(labels, ids, getString(R.string.enqueue_current_album), MENU_ENQUEUE_ALBUM);
-			addMenuEntry(labels, ids, getString(R.string.enqueue_current_artist), MENU_ENQUEUE_ARTIST);
-			addMenuEntry(labels, ids, getString(R.string.enqueue_current_genre), MENU_ENQUEUE_GENRE);
-			addMenuEntry(labels, ids, getString(R.string.more_from_album), MENU_MORE_ALBUM);
-			addMenuEntry(labels, ids, getString(R.string.more_from_artist), MENU_MORE_ARTIST);
-			addMenuEntry(labels, ids, getString(R.string.aio_more_genre), MENU_MORE_GENRE);
-			addMenuEntry(labels, ids, getString(R.string.aio_more_folder), MENU_MORE_FOLDER);
-			addMenuEntry(labels, ids, getString(R.string.delete), MENU_DELETE);
+			addHeading(sheet, song.title + "\n" + song.artist, 17);
+			addGroup(sheet, dialog, R.string.aio_group_add,
+				new int[] {R.string.add_to_playlist, R.string.enqueue_current_album, R.string.enqueue_current_artist, R.string.enqueue_current_genre},
+				new int[] {MENU_ADD_TO_PLAYLIST, MENU_ENQUEUE_ALBUM, MENU_ENQUEUE_ARTIST, MENU_ENQUEUE_GENRE});
+			addGroup(sheet, dialog, R.string.aio_group_goto,
+				new int[] {R.string.more_from_album, R.string.more_from_artist, R.string.aio_more_genre, R.string.aio_more_folder},
+				new int[] {MENU_MORE_ALBUM, MENU_MORE_ARTIST, MENU_MORE_GENRE, MENU_MORE_FOLDER});
+			addGroup(sheet, dialog, R.string.aio_group_edit,
+				new int[] {R.string.aio_tag_editor, R.string.aio_fetch_lyrics, R.string.aio_fetch_cover, R.string.aio_fetch_metadata},
+				new int[] {MENU_TAG_EDITOR, MENU_FETCH_LYRICS, MENU_FETCH_COVER, MENU_FETCH_METADATA});
 		}
-		addMenuEntry(labels, ids, getString(R.string.aio_menu_library), MENU_OPEN_LIBRARY);
-		addMenuEntry(labels, ids, getString(R.string.aio_menu_files), MENU_OPEN_FILES);
-		addMenuEntry(labels, ids, getString(R.string.aio_menu_search_library), MENU_SEARCH_LIBRARY);
-		addMenuEntry(labels, ids, getString(R.string.show_queue), MENU_SHOW_QUEUE);
-		addMenuEntry(labels, ids, getString(R.string.save_as_playlist), MENU_SAVE_QUEUE);
-		addMenuEntry(labels, ids, getString(R.string.jump_to_time), MENU_JUMP_TO_TIME);
-		addMenuEntry(labels, ids, getString(R.string.dequeue_rest), MENU_CLEAR_QUEUE);
-		addMenuEntry(labels, ids, getString(R.string.empty_the_queue), MENU_EMPTY_QUEUE);
-
-		int finish = PlaybackService.finishAction(mState);
-		if (finish < 0 || finish >= FINISH_LABELS.length) finish = 0;
-		addMenuEntry(labels, ids, getString(R.string.aio_menu_repeat, getString(FINISH_LABELS[finish])), MENU_REPEAT_MODE);
-
-		int shuffle = PlaybackService.shuffleMode(mState);
-		if (shuffle < 0 || shuffle >= SHUFFLE_LABELS.length) shuffle = 0;
-		addMenuEntry(labels, ids, getString(R.string.aio_menu_shuffle, getString(SHUFFLE_LABELS[shuffle])), MENU_SHUFFLE_MODE);
-
-		addMenuEntry(labels, ids, getString(R.string.aio_menu_theme,
+		addGroup(sheet, dialog, R.string.aio_group_queue,
+			new int[] {R.string.show_queue, R.string.save_as_playlist, R.string.jump_to_time, R.string.dequeue_rest, R.string.empty_the_queue, R.string.share},
+			new int[] {MENU_SHOW_QUEUE, MENU_SAVE_QUEUE, MENU_JUMP_TO_TIME, MENU_CLEAR_QUEUE, MENU_EMPTY_QUEUE, MENU_SHARE});
+		addGroup(sheet, dialog, R.string.aio_group_app,
+			new int[] {R.string.aio_menu_library, R.string.aio_menu_files, R.string.aio_menu_search_library, R.string.equalizer, R.string.settings},
+			new int[] {MENU_OPEN_LIBRARY, MENU_OPEN_FILES, MENU_SEARCH_LIBRARY, MENU_EQUALIZER, MENU_PREFS});
+		addMenuItem(sheet, dialog, getString(R.string.aio_menu_theme,
 			getString(ThemeMode.labelRes(ThemeMode.getMode(this)))), MENU_THEME_MODE);
-		addMenuEntry(labels, ids, getString(R.string.equalizer), MENU_EQUALIZER);
-		addMenuEntry(labels, ids, getString(R.string.settings), MENU_PREFS);
+		if (song != null) {
+			addMenuItem(sheet, dialog, getString(R.string.delete), MENU_DELETE).setTextColor(0xFFE5534B);
+		}
 
-		new AlertDialog.Builder(this)
-			.setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
-				@Override
-				public void onClick(DialogInterface dialog, int which) {
-					dialog.dismiss();
-					dispatchFullMenu(ids.get(which));
-				}
-			})
-			.show();
+		dialog.show();
+		dialog.getWindow().setGravity(android.view.Gravity.BOTTOM);
+		dialog.getWindow().setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+			android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+	}
+
+	private int dp(int value) {
+		return Math.round(value * getResources().getDisplayMetrics().density);
+	}
+
+	private TextView addHeading(LinearLayout parent, String text, int sp) {
+		TextView view = new TextView(this);
+		view.setText(text);
+		view.setTextSize(sp);
+		view.setTypeface(null, android.graphics.Typeface.BOLD);
+		view.setPadding(dp(8), dp(12), dp(8), dp(4));
+		parent.addView(view);
+		return view;
+	}
+
+	private TextView addMenuItem(LinearLayout parent, final AlertDialog dialog, String label, final int id) {
+		TextView view = new TextView(this);
+		view.setText(label);
+		view.setTextSize(15);
+		view.setMinHeight(dp(48));
+		view.setGravity(android.view.Gravity.CENTER_VERTICAL);
+		view.setPadding(dp(8), dp(4), dp(8), dp(4));
+		android.util.TypedValue bg = new android.util.TypedValue();
+		getTheme().resolveAttribute(android.R.attr.selectableItemBackground, bg, true);
+		view.setBackgroundResource(bg.resourceId);
+		view.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+				dispatchFullMenu(id);
+			}
+		});
+		parent.addView(view, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+		if (parent.getOrientation() == LinearLayout.VERTICAL) {
+			view.getLayoutParams().width = LinearLayout.LayoutParams.MATCH_PARENT;
+			((LinearLayout.LayoutParams) view.getLayoutParams()).weight = 0;
+		}
+		return view;
+	}
+
+	/** Adds a titled group, two actions per row. */
+	private void addGroup(LinearLayout parent, AlertDialog dialog, int title, int[] labels, int[] ids) {
+		addHeading(parent, getString(title), 13).setTextColor(0xFF26A69A);
+		LinearLayout row = null;
+		for (int i = 0; i < ids.length; i++) {
+			if (i % 2 == 0) {
+				row = new LinearLayout(this);
+				parent.addView(row);
+			}
+			addMenuItem(row, dialog, getString(labels[i]), ids[i]);
+		}
 	}
 
 	private void showThemeDialog() {
@@ -1542,6 +1586,8 @@ public class FullPlaybackActivity extends SlidingPlaybackActivity
 			mUiHandler.removeMessages(MSG_AIO_TICK);
 			mUiHandler.sendEmptyMessage(MSG_AIO_TICK);
 		}
+		loadLyricsPreview(mCurrentSong);
+		if (mAioLyricsVisible) loadNowPlayingLyrics(mCurrentSong);
 		schedulePreviewTick();
 		updateUpNext();
 	}

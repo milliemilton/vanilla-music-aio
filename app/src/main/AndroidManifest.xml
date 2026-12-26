@@ -261,28 +261,25 @@ THE SOFTWARE.
 		<!-- Built-in add-ons (merged Vanilla Music plugins) -->
 		<activity
 			android:name=".aio.TagEditorActivity"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
 			android:label="@string/aio_tag_title"
 			android:exported="false" />
 		<activity
 			android:name=".aio.LyricsActivity"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
 			android:label="@string/aio_lyrics_title"
 			android:exported="false"
 			android:windowSoftInputMode="adjustResize|stateHidden" />
 		<activity
 			android:name=".aio.CoverPickerActivity"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
 			android:label="@string/aio_cover_title"
 			android:exported="false" />
 		<activity
 			android:name=".aio.MetadataFetchActivity"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
 			android:label="@string/aio_meta_title"
 			android:exported="false" />
-		<receiver
-			android:name=".aio.HeadphonePlugReceiver"
-			android:exported="true">
-			<intent-filter>
-				<action android:name="android.intent.action.HEADSET_PLUG" />
-			</intent-filter>
-		</receiver>
 
 	</application>
 </manifest>

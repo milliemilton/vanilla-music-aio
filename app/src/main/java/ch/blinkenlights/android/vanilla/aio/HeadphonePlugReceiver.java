@@ -39,6 +39,7 @@ public class HeadphonePlugReceiver extends BroadcastReceiver {
 	@Override
 	public void onReceive(Context context, Intent intent) {
 		if (intent == null || !Intent.ACTION_HEADSET_PLUG.equals(intent.getAction())) return;
+		if (isInitialStickyBroadcast()) return;
 		if (!AioPrefs.headphoneAutoplay(context)) return;
 		int state = intent.getIntExtra("state", -1);
 		if (state != 1) return; // 1 = plugged in

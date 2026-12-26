@@ -504,6 +504,7 @@ public final class PlaybackService extends Service
 		filter.addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
 		filter.addAction(Intent.ACTION_SCREEN_ON);
 		registerReceiver(mReceiver, filter);
+		registerReceiver(mHeadphoneReceiver, new IntentFilter(Intent.ACTION_HEADSET_PLUG));
 
 		MediaLibrary.registerLibraryObserver(mObserver);
 
@@ -642,6 +643,7 @@ public final class PlaybackService extends Service
 
 		try {
 			unregisterReceiver(mReceiver);
+			unregisterReceiver(mHeadphoneReceiver);
 		} catch (IllegalArgumentException e) {
 			// we haven't registered the receiver yet
 		}
@@ -1091,6 +1093,20 @@ public final class PlaybackService extends Service
 		}
 	}
 
+	/** Called on the main thread after a file's tags were rewritten and rescanned. */
+	public static void reloadSong(String path) {
+		PlaybackService s = sInstance;
+		if (s == null) return;
+		Song song = s.mTimeline.reloadSong(s, path);
+		if (song == null) return;
+		Song current = s.mTimeline.getSong(0);
+		if (current != null) {
+			s.broadcastChange(-1, current, SystemClock.uptimeMillis());
+			s.updateNotification();
+		}
+		for (TimelineCallback callback : sCallbacks) callback.onTimelineChanged();
+	}
+
 	private void broadcastChange(int state, Song song, long uptime)
 	{
 		if (state != -1) {
@@ -1482,6 +1498,9 @@ public final class PlaybackService extends Service
 			return mCurrentSong;
 		return mTimeline.getSong(delta);
 	}
+
+	private final BroadcastReceiver mHeadphoneReceiver =
+			new ch.blinkenlights.android.vanilla.aio.HeadphonePlugReceiver();
 
 	private class Receiver extends BroadcastReceiver {
 		@Override
